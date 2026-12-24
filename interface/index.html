@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sapata · GEO5</title><link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <div><h1>Sapata</h1><p>Cálculo manual, dimensionamento e conferência no GEO5 2024 (Spread Footing)</p></div>
+  <div class="acoes"><label>Exemplo <select id="exemplo"></select></label>
+    <button id="abrir">Abrir caso</button><button id="salvar">Salvar caso</button><input type="file" id="arquivo" accept=".json" hidden></div>
+</header>
+<main>
+<section id="entrada">
+  <nav id="abas"><button data-aba="sapata" class="ativa">Sapata</button><button data-aba="solo">Solo e água</button><button data-aba="cargas">Cargas</button>
+    <button data-aba="criterios">Critérios</button><button data-aba="concreto">Concreto</button><button data-aba="dimensionar">Dimensionar</button><button data-aba="calcular">Calcular</button></nav>
+
+  <div class="aba" id="aba-sapata">
+    <h2>Identificação <small>Project</small></h2>
+    <div class="campos"><label class="largo">Nome do caso<input data-p="nome" type="text"></label><label class="largo">Obra<input data-p="obra" type="text"></label><label class="largo">Responsável<input data-p="autor" type="text"></label></div>
+    <h2>Tipo de sapata <small>Foundation: Type of foundation</small></h2>
+    <div id="formas" class="figuras"></div><p id="forma-nome" class="escolhida"></p>
+    <h2>Dimensões <small>Geometry</small></h2>
+    <div class="campos"><label id="campo-pilar">Column shape: forma do pilar<select data-p="geometria.pilar"><option value="ret">rectangle: retangular</option><option value="circ">circle: circular</option></select></label></div>
+    <div id="campos-forma" class="campos"></div>
+    <h2>Fundação <small>Foundation</small></h2>
+    <div class="campos">
+      <label>h<sub>z</sub> (m): profundidade do fundo a partir do terreno original<input type="number" step="any" data-p="fundacao.hz"><span class="dica">Depth from original ground surface</span></label>
+      <label>d (m): profundidade do fundo a partir do terreno acabado<input type="number" step="any" data-p="fundacao.d"><span class="dica">Depth of footing bottom</span></label>
+      <label>s<sub>1</sub> (°): inclinação do terreno acabado<input type="number" step="any" data-p="fundacao.s1"><span class="dica">Incl. of finished grade</span></label>
+      <label>s<sub>2</sub> (°): inclinação do fundo da sapata<input type="number" step="any" data-p="fundacao.s2"><span class="dica">Incl. of footing bottom</span></label>
+      <label>γ<sub>1</sub> (kN/m³): peso do reaterro sobre a sapata<input type="number" step="any" data-p="fundacao.gama_reaterro"><span class="dica">Overburden: unit weight</span></label>
+    </div>
+    <h2>Contato da base com o solo <small>Footing bottom</small></h2>
+    <div class="campos">
+      <label>Parâmetros do contato<select data-p="contato.tipo"><option value="profile">soil from geological profile: φ′ e c′ do solo da base</option><option value="angle">input angle of friction ψ</option><option value="mu">input friction coefficient μ</option></select></label>
+      <label data-se="contato.tipo=angle">ψ (°): atrito entre a base e o solo<input type="number" step="any" data-p="contato.psi"></label>
+      <label data-se="contato.tipo=mu">μ: coeficiente de atrito<input type="number" step="any" data-p="contato.mu"></label>
+      <label data-se="contato.tipo=angle,mu">a (kPa): coesão entre a base e o solo<input type="number" step="any" data-p="contato.a"></label>
+    </div>
+  </div>
+
+  <div class="aba" id="aba-solo" hidden>
+    <h2>Camadas <small>Profile, Soils, Assign</small></h2>
+    <p class="dica">De cima para baixo, a partir do terreno original. A última camada não tem fim.</p>
+    <div class="rolar"><table id="camadas"><thead><tr><th>Nome</th><th>Espessura<br>(m)</th><th>γ<br>(kN/m³)</th><th>γsat<br>(kN/m³)</th><th>φ′ (°)<br>φef</th><th>c′ (kPa)<br>cef</th><th>Edef<br>(MPa)</th><th>ν</th><th class="col-m">m</th><th></th></tr></thead><tbody></tbody></table></div>
+    <button id="mais-camada" type="button">Incluir camada</button>
+    <p class="dica">γ: peso específico natural. γsat: saturado. φef e cef: atrito e coesão efetivos. Edef: módulo de deformação (o módulo oedométrico sai dele e de ν). m: coeficiente de resistência estrutural.</p>
+    <h2>Água e camada incompressível <small>Water, incompressible subsoil</small></h2>
+    <div class="campos">
+      <label>GWT (m): nível d'água abaixo do terreno original<input type="number" step="any" data-p="agua.na"><span class="dica">Vazio: sem água.</span></label>
+      <label>IS (m): camada incompressível abaixo do terreno original<input type="number" step="any" data-p="agua.nip"><span class="dica">Vazio: não existe. Limita a profundidade do recalque.</span></label>
+    </div>
+  </div>
+
+  <div class="aba" id="aba-cargas" hidden>
+    <h2>Cargas <small>Load</small></h2>
+    <p class="dica">Aplicadas no encontro do pilar com a sapata. O peso da sapata e o da terra sobre ela entram sozinhos. Design: verifica o solo e o concreto. Service: calcula o recalque. Na sapata corrida, valores por metro.</p>
+    <div class="rolar"><table id="cargas"><thead><tr><th>Nome</th><th>Tipo</th><th>N<br>(kN)</th><th>Mx<br>(kN·m)</th><th>My<br>(kN·m)</th><th>Hx<br>(kN)</th><th>Hy<br>(kN)</th><th></th></tr></thead><tbody></tbody></table></div>
+    <button id="mais-carga" type="button">Incluir carga</button> <button id="servico" type="button">Criar as de serviço a partir das de cálculo</button>
+    <label class="linha dica">Dividir por <input type="number" step="any" id="div-serv" style="width:80px"></label>
+  </div>
+
+  <div class="aba" id="aba-criterios" hidden>
+    <h2>Capacidade de carga <small>Settings: Spread Footing</small></h2>
+    <div class="campos">
+      <label>Analysis for drained conditions: método<select data-p="criterios.metodo"><option value="Standard approach">Standard approach (Brinch Hansen)</option><option value="Vesic">Vesic</option></select></label>
+      <label>SF<sub>v</sub>: fator de segurança da capacidade vertical<input type="number" step="any" data-p="criterios.FS_v"></label>
+      <label>SF<sub>h</sub>: fator de segurança ao deslizamento<input type="number" step="any" data-p="criterios.FS_h"></label>
+      <label>Allowable eccentricity: excentricidade máxima e/B<input type="number" step="any" data-p="criterios.e_adm"></label>
+      <label>Earth resistance: terra na lateral da sapata<select data-p="criterios.frente"><option value="not considered">not considered: não considerar</option><option value="pressure at rest">pressure at rest: repouso</option><option value="passive pressure">passive pressure: passivo</option><option value="reduced passive pressure">reduced passive pressure: 1/3 do passivo e 2/3 do repouso</option></select></label>
+    </div>
+    <h2>Recalque <small>Settlement</small></h2>
+    <div class="campos">
+      <label>Restriction of influence zone: fim da zona ativa<select data-p="criterios.zona"><option value="percentage">by percentage of Sigma,Or</option><option value="structural strength">based on structural strength</option></select></label>
+      <label data-se="criterios.zona=percentage">Porcentagem da tensão geostática (%)<input type="number" step="any" data-p="criterios.pct"></label>
+      <label>Initial in-situ stress: tensão geostática descontada<select data-p="criterios.geost"><option value="from original ground">considered from the original ground</option><option value="from finished grade">considered from the finished grade</option><option value="not considered">not considered</option></select></label>
+      <label>Recalque máximo (mm)<input type="number" step="any" data-p="criterios.s_max"><span class="dica">Vazio: só informa o recalque.</span></label>
+      <label>Rotação máxima (mm/m)<input type="number" step="any" data-p="criterios.rot_max"><span class="dica">Vazio: só informa a rotação.</span></label>
+    </div>
+    <label class="linha"><input type="checkbox" data-p="criterios.kappa1"> Consider foundation thickness effect (κ1): efeito da profundidade da sapata</label>
+    <label class="linha"><input type="checkbox" data-p="criterios.kappa2"> Consider subsoil incompressibility effect (κ2): efeito da camada incompressível</label>
+  </div>
+
+  <div class="aba" id="aba-concreto" hidden>
+    <h2>Materiais <small>Material</small></h2>
+    <div class="campos">
+      <label>Unit weight γ (kN/m³): peso do concreto<input type="number" step="any" data-p="material.gama_conc"></label>
+      <label>f<sub>ck</sub> (MPa)<input type="number" step="any" data-p="material.fck"></label><label>f<sub>yk</sub> (MPa)<input type="number" step="any" data-p="material.fyk"></label>
+      <label>γ<sub>c</sub>: concreto<input type="number" step="any" data-p="material.gama_c"></label><label>γ<sub>s</sub>: aço<input type="number" step="any" data-p="material.gama_s"></label>
+      <label>γ<sub>f</sub>: majoração das cargas de cálculo<input type="number" step="any" data-p="material.gama_f"><span class="dica">Use 1,0 se as cargas design já vêm majoradas.</span></label>
+      <label>E<sub>cs</sub> (MPa): módulo do concreto<input type="number" step="any" data-p="material.Ecs"><span class="dica">Vazio: calculado pelo fck (NBR 6118, 8.2.8).</span></label>
+    </div>
+    <h2>Armadura <small>Dimensioning</small></h2>
+    <div class="campos">
+      <label>Number of bars: barras na direção x<input type="number" step="1" data-p="armadura.nx"></label><label>Diameter: bitola em x (mm)<input type="number" step="any" data-p="armadura.phi_x"></label>
+      <label>Number of bars: barras na direção y<input type="number" step="1" data-p="armadura.ny"></label><label>Diameter: bitola em y (mm)<input type="number" step="any" data-p="armadura.phi_y"></label>
+      <label>Concrete cover: cobrimento (mm)<input type="number" step="any" data-p="armadura.cob"></label>
+    </div>
+    <div id="arm-nec"></div>
+  </div>
+
+  <div class="aba" id="aba-dimensionar" hidden>
+    <h2>Dimensionar a sapata <small>Dimensions design</small></h2>
+    <p class="dica">Escolha as faixas. O app calcula todas as combinações e lista as de menor volume de concreto que passam em tudo. Campo sem faixa fica como está. A quantidade de barras é ajustada para cada sapata.</p>
+    <div class="rolar"><table id="faixas"><thead><tr><th>Medida</th><th>atual</th><th>mínimo</th><th>máximo</th><th>passo</th></tr></thead><tbody></tbody></table></div>
+    <button id="otimizar" class="principal" type="button">Procurar sapatas</button> <span id="msg-otim" class="dica"></span>
+    <div id="alternativas" class="rolar"></div>
+  </div>
+
+  <div class="aba" id="aba-calcular" hidden>
+    <h2>Memória e conferência</h2>
+    <p>A conferência preenche o Spread Footing do GEO5, lê o relatório e compara com este cálculo. Enquanto ela roda, não use o teclado nem o mouse.</p>
+    <div class="acoes"><button id="com-geo5" class="principal" type="button">Calcular, conferir no GEO5 e gerar a memória</button><button id="so-memoria" type="button">Só o cálculo manual e a memória</button></div>
+    <p id="msg-rodar"></p><pre id="log" hidden></pre><div id="arquivos"></div><div id="comparacao" class="rolar"></div>
+  </div>
+</section>
+
+<section id="painel">
+  <p id="erro" class="erro" hidden></p>
+  <div class="vista"><div class="vista-topo"><strong>Vista 3D</strong><span class="dica">arraste para girar, role para aproximar, dois cliques para voltar</span></div><canvas id="v3d"></canvas></div>
+  <div class="vista"><div class="vista-topo"><strong>Corte e planta</strong><span class="dica">digite as medidas em verde</span></div><div id="secao"></div><div id="planta"></div></div>
+  <div class="vista"><div class="vista-topo"><strong>Resultado</strong><span id="veredito"></span></div><div id="resultado" class="rolar"></div></div>
+</section>
+</main>
+<script src="vista3d.js"></script><script src="desenho.js"></script><script src="app.js"></script>
+</body>
+</html>
