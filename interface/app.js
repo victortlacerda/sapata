@@ -8,15 +8,15 @@ async function api(url, corpo) {
   const r = await fetch(url, corpo === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }), d = await r.json();
   if (!r.ok || d.erro && url !== "/api/estado") throw new Error(d.erro || r.statusText); return d;
 }
-const valor = (el) => el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? null : Number(el.value)) : el.value;
+const valor = (el) => el.type === "checkbox" ? el.checked : (el.type === "number" || el.dataset.n !== undefined) ? (el.value === "" ? null : Number(el.value)) : el.value;
 const ler = (p) => p.split(".").reduce((o, k) => o?.[k], caso);
 function gravar(p, v) { const k = p.split("."), u = k.pop(); k.reduce((o, q) => (o[q] ??= {}), caso)[u] = v; }
 const forma = () => cat.formas.find((f) => f.id === caso.geometria.forma);
 
 // ---------------------------------------------------------------- formulário
 function icone(f) {
-  const m = f.modelo, k = 42 / Math.max(m.X, m.Y), X = (x) => 27 + x * k, Y = (y) => 24 - y * k;
-  const d = (q, c) => q[0] === "ret" ? `<rect x="${X(q[1])}" y="${Y(q[4])}" width="${(q[2] - q[1]) * k}" height="${(q[4] - q[3]) * k}" fill="${c}" stroke="#222"/>` : `<circle cx="${X(q[1])}" cy="${Y(q[2])}" r="${q[3] * k}" fill="${c}" stroke="#222"/>`;
+  const m = f.modelo, k = 42 / Math.max(m.X, m.Y), X = (x) => 27 + x * k, Y = (y) => 24 + y * k;
+  const d = (q, c) => q[0] === "ret" ? `<rect x="${X(q[1])}" y="${Y(q[3])}" width="${(q[2] - q[1]) * k}" height="${(q[4] - q[3]) * k}" fill="${c}" stroke="#222"/>` : `<circle cx="${X(q[1])}" cy="${Y(q[2])}" r="${q[3] * k}" fill="${c}" stroke="#222"/>`;
   let l = ""; if (m.chanfro) { const [b, t] = [m.base, m.topo]; for (const [i, j] of [[1, 3], [1, 4], [2, 3], [2, 4]]) l += `<line x1="${X(b[i])}" y1="${Y(b[j])}" x2="${X(t[i])}" y2="${Y(t[j])}" stroke="#222"/>`; }
   return `<svg viewBox="0 0 54 48">${d(m.base, "#dfe2e6")}${m.tv ? d(m.topo, "#cdd1d7") : ""}${l}${d(m.pilar, "#8a9099")}</svg>`;
 }

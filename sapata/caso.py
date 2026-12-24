@@ -13,6 +13,7 @@ METODOS = ("Standard approach", "Vesic")
 FRENTE = ("not considered", "pressure at rest", "passive pressure", "reduced passive pressure")
 CONTATO = ("profile", "angle", "mu")
 GEOST = ("from original ground", "from finished grade", "not considered")
+CONCRETOS, ACOS = tuple(range(10, 95, 5)), (250, 500, 600)      # catálogo do GEO5 na NBR 6118
 ZONA = ("percentage", "structural strength")
 
 
@@ -51,10 +52,8 @@ def _geometria(g0):
     F = formas.FORMAS[f]
     g = {"forma": f, "pilar": "ret" if f == "strip" else _opcao(g0, "pilar", "geometria", ("ret", "circ"), "ret")}
     pil = ("cx",) if f == "strip" else ("c",) if g["pilar"] == "circ" else ("cx", "cy")
-    for k in F["campos"] + pil + F["alt"]:
-        g[k] = _num(g0, k, "geometria", positivo=True, casas=2)
-    if "tv" in g and g["tv"] >= g["t"]:
-        raise ErroCaso("geometria: a altura na borda tv tem de ser menor que a altura total t")
+    for k in F["campos"] + pil + F["alt"]:                          # os vãos a e b podem ser zero (pilar na borda, degrau rente ao pilar)
+        g[k] = _num(g0, k, "geometria", casas=2, **({"minimo": 0.0} if k[0] in "ab" else {"positivo": True}))
     m = formas.montar(g)
     e = formas.erros(m)
     if e:
@@ -95,8 +94,8 @@ def normalizar(c):
            "hz": _num(fu, "hz", "fundação", positivo=True, casas=2), "d": _num(fu, "d", "fundação", positivo=True, casas=2),
            "s1": _num(fu, "s1", "fundação", padrao=0.0, minimo=0.0, casas=2), "s2": _num(fu, "s2", "fundação", padrao=0.0, minimo=0.0, casas=2),
            "gama_reaterro": _num(fu, "gama_reaterro", "fundação", minimo=0.0, casas=2)}
-    if out["d"] < g["t"]:
-        raise ErroCaso("fundação: a profundidade d do fundo tem de ser pelo menos a espessura t da sapata")
+    if out["d"] < g["t"] + g.get("tv", 0.0) - 1e-9:
+        raise ErroCaso("fundação: a profundidade d do fundo tem de ser pelo menos a altura total da sapata")
     if out["d"] > out["hz"] + 1e-9:
         raise ErroCaso("fundação: o terreno acabado não pode ficar acima do original (d ≤ hz); para aterro, inclua a camada no perfil")
     cb = camada(cams, out["hz"])
@@ -139,9 +138,11 @@ def normalizar(c):
         out[k] = _num(cr, k, "critérios", positivo=True) if cr.get(k) not in (None, "") else None
     m = c.get("material") or {}
     out["material"] = {k: _num(m, k, "material", positivo=True) for k in ("gama_conc", "fck", "fyk", "gama_c", "gama_s", "gama_f")}
+    if out["material"]["fck"] not in CONCRETOS or out["material"]["fyk"] not in ACOS:
+        raise ErroCaso("material: use um concreto da lista C10 a C90 e um aço CA-25, CA-50 ou CA-60")
     out["material"]["Ecs"] = _num(m, "Ecs", "material", padrao=0.0) or None
     b = c.get("armadura") or {}
-    out["armadura"] = {k: _num(b, k, "armadura", positivo=True) for k in ("cob", "phi_x", "phi_y", "nx", "ny")}
+    out["armadura"] = {k: _num(b, k, "armadura", positivo=True) for k in ("cob_x", "cob_y", "phi_x", "phi_y", "nx", "ny")}
     out["armadura"].update(nx=int(out["armadura"]["nx"]), ny=int(out["armadura"]["ny"]))
     if c.get("otimizador"):
         out["otimizador"] = c["otimizador"]

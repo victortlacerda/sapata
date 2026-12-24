@@ -1,0 +1,100 @@
+{
+ "nome": "Sapata excêntrica com degrau, NA raso",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "step_eccentric",
+  "pilar": "ret",
+  "ax": 1.0,
+  "ay": 0.9,
+  "bx": 1.6,
+  "by": 1.3,
+  "avx": 0.4,
+  "avy": 0.3,
+  "bvx": 0.4,
+  "bvy": 0.3,
+  "cx": 0.4,
+  "cy": 0.4,
+  "t": 0.4,
+  "tv": 0.4
+ },
+ "fundacao": {
+  "hz": 2.5,
+  "d": 2.0,
+  "s1": 0,
+  "s2": 0,
+  "gama_reaterro": 18
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "espessura": 3,
+   "gamma": 18,
+   "gamma_sat": 20,
+   "phi": 28,
+   "c": 8,
+   "Edef": 20,
+   "nu": 0.3
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19,
+   "gamma_sat": 21,
+   "phi": 34,
+   "c": 0,
+   "Edef": 45,
+   "nu": 0.3
+  }
+ ],
+ "agua": {
+  "na": 1.2
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N": 1100,
+   "Mx": -50,
+   "My": 80,
+   "Hx": -30,
+   "Hy": 20
+  },
+  {
+   "nome": "Carga 1 serviço",
+   "tipo": "service",
+   "N": 1100,
+   "Mx": -50,
+   "My": 80,
+   "Hx": -30,
+   "Hy": 20
+  }
+ ],
+ "criterios": {
+  "metodo": "Standard approach",
+  "FS_v": 3,
+  "FS_h": 1.5,
+  "e_adm": 0.333,
+  "frente": "not considered",
+  "geost": "from finished grade",
+  "zona": "percentage",
+  "pct": 10,
+  "kappa1": true,
+  "s_max": 25
+ },
+ "material": {
+  "gama_conc": 25,
+  "fck": 25,
+  "fyk": 500,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4
+ },
+ "armadura": {
+  "phi_x": 16,
+  "phi_y": 16,
+  "nx": 20,
+  "ny": 24,
+  "cob_x": 50,
+  "cob_y": 65
+ }
+}

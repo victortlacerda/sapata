@@ -86,7 +86,7 @@
     <h2>Materiais <small>Material</small></h2>
     <div class="campos">
       <label>Unit weight γ (kN/m³): peso do concreto<input type="number" step="any" data-p="material.gama_conc"></label>
-      <label>f<sub>ck</sub> (MPa)<input type="number" step="any" data-p="material.fck"></label><label>f<sub>yk</sub> (MPa)<input type="number" step="any" data-p="material.fyk"></label>
+      <label>Concrete: f<sub>ck</sub> (MPa)<select data-n data-p="material.fck"><option value="10">C10</option><option value="15">C15</option><option value="20">C20</option><option value="25">C25</option><option value="30">C30</option><option value="35">C35</option><option value="40">C40</option><option value="45">C45</option><option value="50">C50</option><option value="55">C55</option><option value="60">C60</option><option value="65">C65</option><option value="70">C70</option><option value="75">C75</option><option value="80">C80</option><option value="85">C85</option><option value="90">C90</option></select></label><label>Longitudinal reinforcement: f<sub>yk</sub> (MPa)<select data-n data-p="material.fyk"><option value="250">CA-25</option><option value="500">CA-50</option><option value="600">CA-60</option></select></label>
       <label>γ<sub>c</sub>: concreto<input type="number" step="any" data-p="material.gama_c"></label><label>γ<sub>s</sub>: aço<input type="number" step="any" data-p="material.gama_s"></label>
       <label>γ<sub>f</sub>: majoração das cargas de cálculo<input type="number" step="any" data-p="material.gama_f"><span class="dica">Use 1,0 se as cargas design já vêm majoradas.</span></label>
       <label>E<sub>cs</sub> (MPa): módulo do concreto<input type="number" step="any" data-p="material.Ecs"><span class="dica">Vazio: calculado pelo fck (NBR 6118, 8.2.8).</span></label>
@@ -95,7 +95,7 @@
     <div class="campos">
       <label>Number of bars: barras na direção x<input type="number" step="1" data-p="armadura.nx"></label><label>Diameter: bitola em x (mm)<input type="number" step="any" data-p="armadura.phi_x"></label>
       <label>Number of bars: barras na direção y<input type="number" step="1" data-p="armadura.ny"></label><label>Diameter: bitola em y (mm)<input type="number" step="any" data-p="armadura.phi_y"></label>
-      <label>Concrete cover: cobrimento (mm)<input type="number" step="any" data-p="armadura.cob"></label>
+      <label>Reinforcement cover, direction X: cobrimento das barras x (mm)<input type="number" step="any" data-p="armadura.cob_x"></label><label>Reinforcement cover, direction Y: cobrimento das barras y (mm)<input type="number" step="any" data-p="armadura.cob_y"><span class="dica">Se as barras y ficam sobre as x, some o diâmetro das barras x.</span></label>
     </div>
     <div id="arm-nec"></div>
   </div>

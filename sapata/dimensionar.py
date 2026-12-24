@@ -36,7 +36,7 @@ def _barras(c):
             if f["As_nec"] is None:
                 return None
             ar, phi = c["armadura"], f["phi"] / 1000
-            util = f["b"] - 2 * ar["cob"] / 1000 - phi
+            util = f["b"] - 2 * ar[f"cob_{eixo}"] / 1000 - phi
             ar["n" + eixo] = max(math.ceil(f["As_nec"] / (math.pi * phi * phi / 4) - 1e-9), math.ceil(util / min(0.20, 2 * f["h"]) - 1e-9) + 1, 2)
     return c
 
@@ -53,7 +53,7 @@ def buscar(c, quantas=8, log=None):
     cand = []
     for vs in itertools.product(*fx.values()):
         g = {**c["geometria"], **dict(zip(fx, vs))}
-        if "tv" in g and g["tv"] >= g["t"] or g["t"] > c["d"]:
+        if g["t"] + g.get("tv", 0) > c["d"]:
             continue
         m = formas.montar(g)
         if not formas.erros(m):

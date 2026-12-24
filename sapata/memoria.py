@@ -58,8 +58,8 @@ def _dados(d, c, r, figs):
     g, m, F = c["geometria"], r["modelo"], formas.FORMAS[c["geometria"]["forma"]]
     d.h(1, "Dados")
     d.h(2, "Sapata")
-    d.p(f"Tipo: {F['nome'].lower()} (quadro Foundation do GEO5: {F['geo5']}). A origem dos eixos é o centro da base.")
-    nomes = [k for k in ("x", "y", "dp", "ax", "ay", "bx", "by", "dvp", "cx", "cy", "c", "t", "tv") if k in g]
+    d.p(f"Tipo: {F['nome'].lower()} (quadro Foundation do GEO5: {F['geo5']}). A origem dos eixos é o centro da base; em planta, +y aponta para baixo, como no GEO5.")
+    nomes = [k for k in formas.ROTULOS if k in g]
     d.tab(["Dimensão", "Valor (m)"], [[formas.ROTULOS[k].replace(" (m)", ""), br(g[k])] for k in nomes]
           + [["hz: profundidade do fundo a partir do terreno original", br(c["hz"])], ["d: profundidade do fundo a partir do terreno acabado", br(c["d"])]],
           (f"Terreno acabado com inclinação s1 = {br(c['s1'])}°; fundo com inclinação s2 = {br(c['s2'])}°." if c["s1"] or c["s2"] else "Terreno e fundo horizontais."),
@@ -220,7 +220,7 @@ def _concreto(d, c, r, figs):
     d.p(f"Caso de carga “{b['nome']}”. O momento na face do pilar vem da tensão de contato sem o peso da sapata e da terra, que se equilibram direto no solo. Tensão líquida máxima: {br(k['sig_liq'])} kPa.")
     for e, f in k["flexao"].items():
         d.h(2, f"Barras paralelas a {e}")
-        d.p(f"Seção de {br(f['b'])} m de largura, {br(f['h'])} m de altura e {br(f['d'], 3)} m de altura útil (cobrimento de {br(ar['cob'], 0)} mm).")
+        d.p(f"Seção de {br(f['b'])} m de largura, {br(f['h'])} m de altura e {br(f['d'], 3)} m de altura útil (cobrimento de {br(ar['cob_' + e], 0)} mm).")
         d.eq(rf"M_d=\gamma_f\,M={tx(mt['gama_f'])}\cdot{tx(f['M'])}={tx(f['Md'])}\ kN\cdot m")
         if f["As"] is None:
             d.p("**A altura útil não basta para este momento: aumente a espessura da sapata.**")

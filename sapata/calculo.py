@@ -80,7 +80,7 @@ def _frente(c, m, q):
     """Resistência da terra na lateral da sapata (altura tv ou t), nas direções de Hx e Hy; 0 quando não considerada."""
     if c["frente"] == "not considered" or not (q["Hx"] or q["Hy"]):
         return 0.0
-    alt = c["geometria"].get("tv", m["t"])
+    alt = m["tb"]
     z0, z1 = c["hz"] - alt, c["hz"]
     topo = c["hz"] - c["d"]
     s = 0.0
@@ -218,8 +218,7 @@ def armar(c, m, b):
     dA, sg = mal["dx"] * mal["dy"], ct["sig"]
     x0, x1, y0, y1 = S.caixa(m["pilar"])
     f = {}
-    dx = ar["cob"] / 1000 + ar["phi_x"] / 2000
-    dy = ar["cob"] / 1000 + ar["phi_x"] / 1000 + ar["phi_y"] / 2000           # barras y sobre as barras x
+    dx, dy = ar["cob_x"] / 1000 + ar["phi_x"] / 2000, ar["cob_y"] / 1000 + ar["phi_y"] / 2000
     for eixo, u, faces, phi, n, rec in (("x", mal["x"], (x0, x1), ar["phi_x"], ar["nx"], dx), ("y", mal["y"], (y0, y1), ar["phi_y"], ar["ny"], dy)):
         if eixo == "y" and m["strip"]:
             continue
@@ -235,7 +234,7 @@ def armar(c, m, b):
         As = n * math.pi * (phi / 1000) ** 2 / 4
         MRd = concreto.resistente(As, larg, d, mt["fck"], mt["fyk"], mt["gama_c"], mt["gama_s"])
         r.update(M=M, V=Vc, As_adot=As, MRd=MRd, n=n, phi=phi, face=xf, ok=bool(r["ok"] and As >= r["As_nec"] - 1e-9), rho=As / (larg * d),
-                 esp=(larg - 2 * ar["cob"] / 1000 - phi / 1000) / (n - 1) if n > 1 else None)
+                 esp=(larg - 2 * ar[f"cob_{eixo}"] / 1000 - phi / 1000) / (n - 1) if n > 1 else None)
         f[eixo] = r
     out = {"flexao": f, "sig_liq": ct["max"], "puncao": None}
     if not m["strip"]:

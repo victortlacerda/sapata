@@ -1,0 +1,91 @@
+{
+ "nome": "Sapata circular, Vesic",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "circular",
+  "pilar": "circ",
+  "dp": 2.4,
+  "c": 0.5,
+  "t": 0.6
+ },
+ "fundacao": {
+  "hz": 1.5,
+  "d": 1.5,
+  "s1": 0,
+  "s2": 0,
+  "gama_reaterro": 18
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "espessura": 3,
+   "gamma": 18,
+   "gamma_sat": 20,
+   "phi": 28,
+   "c": 8,
+   "Edef": 20,
+   "nu": 0.3
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19,
+   "gamma_sat": 21,
+   "phi": 34,
+   "c": 0,
+   "Edef": 45,
+   "nu": 0.3
+  }
+ ],
+ "agua": {
+  "na": 4
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N": 800,
+   "Mx": 40,
+   "My": -30,
+   "Hx": 25,
+   "Hy": 10
+  },
+  {
+   "nome": "Carga 1 serviço",
+   "tipo": "service",
+   "N": 800,
+   "Mx": 40,
+   "My": -30,
+   "Hx": 25,
+   "Hy": 10
+  }
+ ],
+ "criterios": {
+  "metodo": "Vesic",
+  "FS_v": 3,
+  "FS_h": 1.5,
+  "e_adm": 0.333,
+  "frente": "not considered",
+  "geost": "from finished grade",
+  "zona": "percentage",
+  "pct": 10,
+  "kappa1": true,
+  "s_max": 25
+ },
+ "material": {
+  "gama_conc": 25,
+  "fck": 25,
+  "fyk": 500,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4
+ },
+ "armadura": {
+  "phi_x": 12.5,
+  "phi_y": 12.5,
+  "nx": 18,
+  "ny": 18,
+  "cob_x": 50,
+  "cob_y": 65
+ }
+}

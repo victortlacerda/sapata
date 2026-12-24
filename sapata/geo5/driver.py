@@ -39,6 +39,20 @@ class ErroGeo5(RuntimeError):
 
 def _app():
     from pywinauto import Application
+    from pywinauto.controls.hwndwrapper import HwndWrapper
+    if not hasattr(HwndWrapper, "_espera_original"):       # com o PC cheio a janela demora a responder: espera, em vez de desistir
+        HwndWrapper._espera_original = HwndWrapper.wait_for_idle
+
+        def paciente(self, limite=90):
+            t0 = time.time()
+            while True:
+                try:
+                    return HwndWrapper._espera_original(self)
+                except RuntimeError:
+                    if time.time() - t0 > limite:
+                        raise
+                    time.sleep(1)
+        HwndWrapper.wait_for_idle = paciente
     return Application(backend="win32")
 
 

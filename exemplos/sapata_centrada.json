@@ -83,11 +83,12 @@
   "gama_f": 1.4
  },
  "armadura": {
-  "cob": 50,
   "phi_x": 12.5,
   "phi_y": 12.5,
   "nx": 15,
-  "ny": 18
+  "ny": 18,
+  "cob_x": 50,
+  "cob_y": 65
  },
  "otimizador": {
   "x_min": 1.4,

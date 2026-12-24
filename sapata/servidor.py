@@ -34,17 +34,15 @@ def limpo(o):
 
 def modelo(g):
     m = formas.montar(g)
-    return {**{k: m[k] for k in ("base", "blocos", "pilar", "topo", "px", "py", "X", "Y", "t", "strip", "circular")}, "tv": g.get("tv"),
-            "chanfro": g["forma"].startswith("batter"), "exc": "ax" in g}
+    return {**{k: m[k] for k in ("base", "blocos", "pilar", "topo", "px", "py", "X", "Y", "t", "tb", "strip", "circular")}, "tv": g.get("tv"),
+            "chanfro": g["forma"].startswith("batter"), "exc": "ax" in formas.FORMAS[g["forma"]]["campos"], "tem_b": "bvx" in formas.FORMAS[g["forma"]]["campos"]}
 
 
 def catalogo():
-    padrao = {"x": 2.0, "y": 1.6, "ax": 0.7, "ay": 0.6, "cx": 0.4, "cy": 0.3, "c": 0.4, "bx": 0.9, "by": 0.8, "dp": 2.0, "dvp": 1.1, "t": 0.6, "tv": 0.3}
+    padrao = {"x": 2.0, "y": 1.6, "ax": 0.4, "ay": 0.35, "bx": 1.2, "by": 0.95, "avx": 0.25, "avy": 0.2, "bvx": 0.45, "bvy": 0.4, "cx": 0.4, "cy": 0.3, "c": 0.4, "dp": 2.0, "dvp": 1.1, "L": 10.0, "t": 0.4, "tv": 0.3}
     fs = []
     for k, f in formas.FORMAS.items():
         g = {"forma": k, "pilar": "ret", **padrao}
-        if "ax" not in f["campos"]:
-            g.pop("ax"), g.pop("ay")
         if "tv" not in f["alt"]:
             g.pop("tv")
         fs.append({"id": k, "nome": f["nome"], "geo5": f["geo5"], "campos": f["campos"], "alt": f["alt"], "strip": k == "strip", "padrao": padrao, "modelo": modelo(g)})

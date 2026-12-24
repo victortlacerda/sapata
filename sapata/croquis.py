@@ -72,10 +72,9 @@ def corte(c, m, arq):
         ax.fill([u[0], u[1], v[1], v[0]], [hz - b["h0"], hz - b["h0"], hz - b["h1"], hz - b["h1"]], facecolor=CONC, edgecolor="black", lw=1.2, zorder=4)
     d = 0.07 * L
     _cota(ax, (-L / 2, hz + 1.6 * d), (L / 2, hz + 1.6 * d), br(L))
-    _cota(ax, (L / 2 + d, hz - t), (L / 2 + d, hz), f"t = {br(t)}", dx=2.2 * d)
+    _cota(ax, (L / 2 + d, hz - m["tb"]), (L / 2 + d, hz), f"t = {br(m['tb'])}", dx=2.2 * d)
     if len(m["blocos"]) > 1:
-        _cota(ax, (L / 2 + 0.3 * d, hz - m["blocos"][0]["h1"]), (L / 2 + 0.3 * d, hz), "")
-        ax.text(L / 2 + 1.2 * d, hz + 0.6 * d, f"tv = {br(m['blocos'][0]['h1'])}", color=COTA, fontsize=9)
+        _cota(ax, (L / 2 + d, hz - t), (L / 2 + d, hz - m["tb"]), f"tv = {br(t - m['tb'])}", dx=2.4 * d)
     _cota(ax, (-L / 2 - d, zc), (-L / 2 - d, hz), f"d = {br(c['d'])}", rot=90)
     if zc > 0:
         _cota(ax, (-L / 2 - 3.2 * d, 0), (-L / 2 - 3.2 * d, hz), f"hz = {br(hz)}", rot=90)
@@ -102,14 +101,16 @@ def _planta(ax, m, cotas=True):
     if cotas:
         e = 0.09 * max(X, Y)
         p = S.caixa(m["pilar"])
-        _cota(ax, (-X / 2, -Y / 2 - e), (X / 2, -Y / 2 - e), br(X))
+        _cota(ax, (-X / 2, Y / 2 + e), (X / 2, Y / 2 + e), br(X))
         _cota(ax, (X / 2 + e, -Y / 2), (X / 2 + e, Y / 2), "1,00 (faixa)" if m["strip"] else br(Y), rot=90)
-        _cota(ax, (p[0], Y / 2 + e), (p[1], Y / 2 + e), br(p[1] - p[0]), dy=0.8 * e)
+        _cota(ax, (p[0], -Y / 2 - e), (p[1], -Y / 2 - e), br(p[1] - p[0]), dy=-0.8 * e)
         if not m["strip"]:
             _cota(ax, (-X / 2 - e, p[2]), (-X / 2 - e, p[3]), br(p[3] - p[2]), rot=90, dx=-0.8 * e)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.autoscale_view()
+    if not ax.yaxis_inverted():
+        ax.invert_yaxis()                                       # como no GEO5: +y para baixo na planta
 
 
 def _eixos(ax, m):
@@ -137,11 +138,12 @@ def base(c, r, arq):
         x0 = b["ex"] - k["bx"] / 2
         y0 = (b["ey"] if not m["strip"] else 0) - k["by"] / 2
         ax.add_patch(plt.Rectangle((x0, y0), k["bx"], k["by"], facecolor="#2e7d3233", edgecolor=COTA, hatch="//", lw=1))
-        _cota(ax, (x0, -Y / 2 - 0.08 * X), (x0 + k["bx"], -Y / 2 - 0.08 * X), br(k["bx"]))
+        _cota(ax, (x0, Y / 2 + 0.08 * X), (x0 + k["bx"], Y / 2 + 0.08 * X), br(k["bx"]))
         _cota(ax, (X / 2 + 0.08 * X, y0), (X / 2 + 0.08 * X, y0 + k["by"]), br(k["by"]), rot=90)
     ax.plot(b["ex"], 0 if m["strip"] else b["ey"], "o", color=TERRA, ms=6, zorder=9)
     ax.text(b["ex"] + 0.03 * m["X"], (0 if m["strip"] else b["ey"]) + 0.03 * m["Y"], "V", color=TERRA, zorder=9)
     ax.autoscale_view()
+    ax.margins(0.02)
     return _salvar(fig, arq)
 
 
@@ -170,7 +172,7 @@ def armadura(c, r, arq):
     m, ar, f = r["modelo"], c["armadura"], r["critica_c"]["conc"]["flexao"]
     fig, ax = plt.subplots(figsize=(5.4, 4.2))
     _planta(ax, m, cotas=False)
-    cb = ar["cob"] / 1000
+    cb = ar["cob_x"] / 1000
 
     def meia(u, larg):                                          # meia corda da barra (círculo) ou meio lado
         return math.sqrt(max((m["X"] / 2) ** 2 - u * u, 0)) if m["circular"] else larg / 2
@@ -184,9 +186,10 @@ def armadura(c, r, arq):
             a = meia(u, Y) - cb
             if a > 0:
                 ax.plot([u, u], [-a, a], color="#0d47a1", lw=1)
-        ax.text(0, Y / 2 + 0.05 * X, f"y: {ar['ny']} φ {br(ar['phi_y'], 1)} mm", color="#0d47a1", ha="center")
-    ax.text(0, -Y / 2 - 0.09 * X, f"x: {ar['nx']} φ {br(ar['phi_x'], 1)} mm", color="#b71c1c", ha="center")
+        ax.text(0, -Y / 2 - 0.05 * X, f"y: {ar['ny']} φ {br(ar['phi_y'], 1)} mm", color="#0d47a1", ha="center")
+    ax.text(0, Y / 2 + 0.09 * X, f"x: {ar['nx']} φ {br(ar['phi_x'], 1)} mm", color="#b71c1c", ha="center")
     ax.autoscale_view()
+    ax.margins(0.02)
     return _salvar(fig, arq)
 
 
@@ -200,8 +203,9 @@ def puncao(r, arq):
         P = s["pts"] + s["pts"][:1]
         cr = s is p["critica"]
         ax.plot(*zip(*P), color=TERRA if cr else "#777777", lw=1.6 if cr else 0.7, ls="-" if cr else "--")
-    ax.text(0, -m["Y"] / 2 - 0.09 * m["X"], f"contorno crítico a = {br(p['critica']['a'])} m, u = {br(p['critica']['u'])} m", color=TERRA, ha="center")
+    ax.text(0, m["Y"] / 2 + 0.09 * m["X"], f"contorno crítico a = {br(p['critica']['a'])} m, u = {br(p['critica']['u'])} m", color=TERRA, ha="center")
     ax.autoscale_view()
+    ax.margins(0.02)
     return _salvar(fig, arq)
 
 
@@ -213,6 +217,8 @@ def vista3d(c, m, arq):
             return [(f[1], f[3]), (f[2], f[3]), (f[2], y1), (f[1], y1)]
         a = math.asin(max(-1.0, min(1.0, (yc - f[2]) / f[3])))
         return [(f[1] + f[3] * math.cos(t), f[2] + f[3] * math.sin(t)) for t in np.linspace(math.pi - a, 2 * math.pi + a, n)]
+    vira = lambda f: ("ret", f[1], f[2], -f[4], -f[3]) if f[0] == "ret" else ("circ", f[1], -f[2], f[3])  # noqa: E731   (+y para o observador)
+    m = {**m, "py": -m["py"], "pilar": vira(m["pilar"]), "blocos": [{**b, "a": vira(b["a"]), "b": vira(b["b"])} for b in m["blocos"]]}
     L, yc, d = max(m["X"], m["Y"]), m["py"], c["d"]
     x0, x1, yb, pr = -m["X"] / 2 - 0.5 * L, m["X"] / 2 + 0.5 * L, m["Y"] / 2 + 0.5 * L, 0.8 * L
     tg = math.tan(math.radians(c["s1"]))

@@ -1,0 +1,101 @@
+{
+ "nome": "Sapata centrada, exemplo",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "centric",
+  "pilar": "ret",
+  "x": 2,
+  "y": 1.6,
+  "cx": 0.4,
+  "cy": 0.4,
+  "t": 0.4
+ },
+ "fundacao": {
+  "hz": 2,
+  "d": 1.2,
+  "gama_reaterro": 20
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "espessura": 3,
+   "gamma": 18,
+   "gamma_sat": 20,
+   "phi": 28,
+   "c": 8,
+   "Edef": 20,
+   "nu": 0.3
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19,
+   "gamma_sat": 21,
+   "phi": 34,
+   "c": 0,
+   "Edef": 45,
+   "nu": 0.3
+  }
+ ],
+ "agua": {
+  "na": 1
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N": 900,
+   "Mx": 30,
+   "My": -60,
+   "Hx": 40,
+   "Hy": 15
+  },
+  {
+   "nome": "Carga 1 servico",
+   "tipo": "service",
+   "N": 900,
+   "Mx": 30,
+   "My": -60,
+   "Hx": 40,
+   "Hy": 15
+  }
+ ],
+ "criterios": {
+  "metodo": "Standard approach",
+  "FS_v": 3,
+  "FS_h": 1.5,
+  "e_adm": 0.333,
+  "frente": "pressure at rest",
+  "geost": "from finished grade",
+  "zona": "percentage",
+  "pct": 10,
+  "kappa1": true,
+  "s_max": 25
+ },
+ "material": {
+  "gama_conc": 23,
+  "fck": 20,
+  "fyk": 500,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4
+ },
+ "armadura": {
+  "cob": 40,
+  "phi_x": 16,
+  "phi_y": 16,
+  "nx": 4,
+  "ny": 4
+ },
+ "otimizador": {
+  "x_min": 1.4,
+  "x_max": 3,
+  "x_passo": 0.1,
+  "y_min": 1.2,
+  "y_max": 2.6,
+  "y_passo": 0.1,
+  "t_min": 0.4,
+  "t_max": 0.8,
+  "t_passo": 0.1
+ }
+}
