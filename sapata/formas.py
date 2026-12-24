@@ -45,10 +45,11 @@ def montar(g):
     pil = circ(px, py, cx / 2) if g["pilar"] == "circ" and not strip else caixa_pilar
     bl, degrau = [bloco(0.0, tb, base)], base
     if tv:
-        if "dvp" in g:
+        if "dvp" in FORMAS[f]["campos"]:
             degrau = circ(0.0, 0.0, g["dvp"] / 2)
         else:
-            a, b, c, d = g["avx"], g.get("bvx", g["avx"]), g["avy"], g.get("bvy", g["avy"])
+            a, c = g["avx"], g["avy"]
+            b, d = (g["bvx"], g["bvy"]) if exc else (a, c)
             degrau = ret(px - cx / 2 - a, px + cx / 2 + b, py - cy / 2 - d, py + cy / 2 + c)
         bl.append(bloco(tb, tb + tv, degrau, caixa_pilar) if f.startswith("batter") else bloco(tb, tb + tv, degrau))
     return {"base": base, "blocos": bl, "pilar": pil, "px": px, "py": py, "X": X, "Y": Y, "t": tb + tv, "tb": tb, "area": area(base), "strip": strip,

@@ -43,7 +43,7 @@ window.Desenho = (function () {
     const p = papel(div, 300), W = p.W, k = Math.min((W - 190) / m.X, 205 / m.Y), X = (x) => W / 2 + x * k, Y = (y) => 135 + y * k, b = cx(m.base), q = cx(m.pilar), t = cx(m.topo);
     const forma = (f, est) => p.add(f[0] === "ret" ? `<rect x="${X(f[1])}" y="${Y(f[3])}" width="${(f[2] - f[1]) * k}" height="${(f[4] - f[3]) * k}" ${est}/>` : `<circle cx="${X(f[1])}" cy="${Y(f[2])}" r="${f[3] * k}" ${est}/>`);
     forma(m.base, 'fill="#eceef1" stroke="#6a1b7a" stroke-width="1.8"'); if (m.tv) forma(m.topo, 'fill="#d5d8dd" stroke="#6a1b7a"');
-    if (m.chanfro && m.base[0] === "ret") for (const [i, j] of [[0, 2], [0, 3], [1, 2], [1, 3]]) p.guia(X(b[i]), Y(b[j]), X(t[i]), Y(t[j]), "#6a1b7a");
+    if (m.chanfro && m.base[0] === "ret") for (const [i, j] of [[0, 2], [0, 3], [1, 2], [1, 3]]) p.guia(X(t[i]), Y(t[j]), X(q[i]), Y(q[j]), "#6a1b7a");
     forma(m.pilar, 'fill="#aeb3bb" stroke="#222"');
     p.add(`<path d="M${X(0)} ${Y(0)}m-6 0h12m-6 -6v12" stroke="#c62828"/>`);
     const u = (id, a, c, y, r) => { p.linha(X(a), y, X(c), y); p.caixa(id, X((a + c) / 2), y, r); }, v = (id, a, c, x, r) => { p.linha(x, Y(a), x, Y(c)); p.caixa(id, x, Y((a + c) / 2), r); };
@@ -52,7 +52,7 @@ window.Desenho = (function () {
     if (m.circular) u("geometria.dp", b[0], b[1], yb, "dp ");
     else if (m.exc) {
       u("geometria.ax", b[0], q[0], yb, "ax "); u("geometria.bx", q[1], b[1], yb, "bx "); preto(b[0], b[1], yb + 30, "x =");
-      if (!m.strip) { v("geometria.ay", q[3], b[3], xd, "ay "); v("geometria.by", b[2], q[2], xd, "by "); p.add(`<text x="${xd + 34}" y="${Y(0)}">y = ${br(m.Y)}</text>`); }
+      if (!m.strip) { v("geometria.ay", q[3], b[3], xd, "ay "); v("geometria.by", b[2], q[2], xd, "by "); p.add(`<text x="${X(b[1]) - 5}" y="${Y(b[2]) + 14}" text-anchor="end">y = ${br(m.Y)}</text>`); }
     } else { u("geometria.x", b[0], b[1], yb, "x "); v("geometria.y", b[2], b[3], xd, "y "); }
     if (m.pilar[0] === "circ") u("geometria.c", q[0], q[1], ya, "c "); else { u("geometria.cx", q[0], q[1], ya, "cx "); if (!m.strip) v("geometria.cy", q[2], q[3], xe, "cy "); }
     if (m.tv && m.topo[0] === "circ") u("geometria.dvp", t[0], t[1], Y(t[3]) + 8, "dvp ");

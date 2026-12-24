@@ -17,7 +17,7 @@ const forma = () => cat.formas.find((f) => f.id === caso.geometria.forma);
 function icone(f) {
   const m = f.modelo, k = 42 / Math.max(m.X, m.Y), X = (x) => 27 + x * k, Y = (y) => 24 + y * k;
   const d = (q, c) => q[0] === "ret" ? `<rect x="${X(q[1])}" y="${Y(q[3])}" width="${(q[2] - q[1]) * k}" height="${(q[4] - q[3]) * k}" fill="${c}" stroke="#222"/>` : `<circle cx="${X(q[1])}" cy="${Y(q[2])}" r="${q[3] * k}" fill="${c}" stroke="#222"/>`;
-  let l = ""; if (m.chanfro) { const [b, t] = [m.base, m.topo]; for (const [i, j] of [[1, 3], [1, 4], [2, 3], [2, 4]]) l += `<line x1="${X(b[i])}" y1="${Y(b[j])}" x2="${X(t[i])}" y2="${Y(t[j])}" stroke="#222"/>`; }
+  let l = ""; if (m.chanfro) { const cx = (q) => q[0] === "ret" ? q : [0, q[1] - q[3], q[1] + q[3], q[2] - q[3], q[2] + q[3]], [b, t] = [cx(m.topo), cx(m.pilar)]; for (const [i, j] of [[1, 3], [1, 4], [2, 3], [2, 4]]) l += `<line x1="${X(b[i])}" y1="${Y(b[j])}" x2="${X(t[i])}" y2="${Y(t[j])}" stroke="#222"/>`; }
   return `<svg viewBox="0 0 54 48">${d(m.base, "#dfe2e6")}${m.tv ? d(m.topo, "#cdd1d7") : ""}${l}${d(m.pilar, "#8a9099")}</svg>`;
 }
 function mostrarForma() {

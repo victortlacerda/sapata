@@ -24,7 +24,7 @@
     return P;
   }
   function render() {
-    const m = st.m, cv = st.cv; if (!m || !cv.clientWidth) return;
+    let m = st.m, cv = st.cv; if (!m || !cv.clientWidth) return;
     const W = cv.clientWidth, Hh = cv.clientHeight, dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = Hh * dpr;
     const g = cv.getContext("2d"); g.scale(dpr, dpr); g.lineJoin = "round";
     const vira = (f) => f[0] === "ret" ? ["ret", f[1], f[2], -f[4], -f[3]] : ["circ", f[1], -f[2], f[3]];      // +y das cargas aponta para o observador
