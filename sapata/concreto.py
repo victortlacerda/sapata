@@ -135,15 +135,15 @@ def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite):
     trd2 = 0.27 * (1 - fck / 250) * fcd
     k = min(1 + math.sqrt(0.20 / d), 2.0)
     # momento resultante no pilar: a excentricidade fica na direção (ux, uy); C1 e C2 são o pilar projetado nela
-    M = 0.0 if strip else math.hypot(Msx, Msy)
-    ux, uy = (abs(Msy) / M, abs(Msx) / M) if M > 1e-9 else (1.0, 0.0)
+    M = abs(Msy) if strip else math.hypot(Msx, Msy)
+    ux, uy = (abs(Msy) / M, abs(Msx) / M) if M > 1e-9 and not strip else (1.0, 0.0)
     K = _K(c1x * ux + c1y * uy, c1x * uy + c1y * ux) if pil[0] == "ret" else 0.6
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
 
     def tensao(a):
         if strip:
-            F, u = V * max(1 - (c1x + 2 * a) / A, 0.0), 2.0
-            return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d), "Wp": 0.0,
+            F, u, W = V * max(1 - (c1x + 2 * a) / A, 0.0), 2.0, c1x + 2 * a      # Wp das duas linhas de 1 m
+            return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d) + K * M / (W * d), "Wp": W,
                     "pts": [(x0 - a, y0), (x1 + a, y0), (x1 + a, y1), (x0 - a, y1)]}
         if pil[0] == "ret" and limite[0] == "ret":
             P, livre = _recortado(pil, a, limite)

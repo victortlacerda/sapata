@@ -99,9 +99,12 @@ def fundacao(t, c):
     g = c["geometria"]
     abre(t, "Foundation")
     d = min(t.ctrl("TEnvDropDown"), key=lambda x: x.rectangle().left)
-    t.lista(d, TIPOS.index(g["forma"]))
-    esq, dr = t.colunas()[:2]
     nomes = [k for k in ("hz", "d", "t", "tv", "s1", "s2") if k != "tv" or "tv" in g]
+    for _ in range(4):                                        # com o PC ocupado uma tecla se perde e sai outro tipo
+        t.lista(d, TIPOS.index(g["forma"]))
+        esq, dr = t.colunas()[:2]
+        if len(esq) == len(nomes):
+            break
     if len(esq) != len(nomes):
         raise G.ErroGeo5(f"O quadro Foundation mostrou {len(esq)} campos e o programa esperava {len(nomes)}")
     digitar_varios(t, [(cp, {**c, **g}[k], 2) for cp, k in zip(esq, nomes)])

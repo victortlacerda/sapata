@@ -228,8 +228,13 @@ def armar(c, m, b):
         u = mal[eixo]
         esf = []
         for lado, xf in ((-1, faces[0]), (1, faces[1])):
-            braco = np.maximum(lado * (u - xf), 0.0)
-            esf.append((float((sg * braco * dA).sum()), float((sg * (braco > 0) * dA).sum()), xf))
+            fora = np.clip(lado * (u - xf) + mal["d" + eixo] / 2, 0.0, mal["d" + eixo])      # parte da célula além da face
+            parte = fora / mal["d" + eixo]
+            braco = lado * (u - xf) + (mal["d" + eixo] - fora) / 2
+            M, Vc = float((sg * parte * braco * dA).sum()), float((sg * parte * dA).sum())
+            if m["base"][0] == "ret":                              # GEO5: a tensão maior do trecho fica na ponta do balanço
+                M = max(M, Vc * abs(S.caixa(m["base"])[(0 if eixo == "x" else 2) + (lado > 0)] - xf) - M)
+            esf.append((M, Vc, xf))
         return max(esf)
     f = {}
     for eixo, phi, n, rec in (("x", ar["phi_x"], ar["nx"], dx), ("y", ar["phi_y"], ar["ny"], dy)):

@@ -220,7 +220,7 @@ def _recalque(d, c, r, figs):
 def _contornos(d, p, m, onde):
     txt = f"{onde[0].upper()}{onde[1:]}: u0 = {br(p['u0'])} m e d = {br(p['d'], 3)} m."
     if p["M"] > 1e-9:
-        txt += (f" O momento resultante no pilar é MSd = {br(p['M'])} kN·m; com o contorno projetado na direção da excentricidade, K = {br(p['K'])} "
+        txt += (f" O momento resultante no pilar é MSd = {br(p['M'])} kN·m; " + ("para as duas linhas" if m["strip"] else "com o contorno projetado na direção da excentricidade") + f", K = {br(p['K'])} "
                 f"(NBR 6118, tabela 19.2) e Wp0 = {br(p['W0'], 3)} m².")
     d.p(txt)
     mom = (lambda w: rf"+\frac{{K\,M_{{Sd}}}}{{{w}\,d}}") if p["M"] > 1e-9 else (lambda w: "")
@@ -243,7 +243,7 @@ def _concreto(d, c, r, figs):
     peca = ("no degrau" if len(set(map(str, (m["blocos"][-1]["a"], m["blocos"][-1]["b"])))) == 1 else "no chanfro") if dois else ""
     onde = f"na borda {peca.replace('no ', 'do ')}, com a altura t da base, e também na face do pilar, com a altura total," if dois else "na face da parede" if m["strip"] else "na face do pilar"
     d.h(1, "Armadura longitudinal")
-    d.p(f"Caso de carga “{b['nome']}”. O momento é calculado {onde} e vem da tensão de contato sem o peso próprio da sapata, que se equilibra direto no solo (critério do GEO5): fator (V − G)/V = {br(k['fator'], 3)}. Tensão máxima: {br(k['sig_liq'])} kPa.")
+    d.p(f"Caso de carga “{b['nome']}”. O momento é calculado {onde} e vem da tensão de contato sem o peso próprio da sapata, que se equilibra direto no solo (critério do GEO5): fator (V − G)/V = {br(k['fator'], 3)}. Tensão máxima: {br(k['sig_liq'])} kPa. Vale o maior momento dos dois lados; como no GEO5, a tensão maior de cada trecho é posta na ponta do balanço, a favor da segurança.")
     for e, f in k["flexao"].items():
         d.h(2, f"Barras paralelas a {e}")
         d.p(f"Seção de {br(f['b'])} m de largura, {br(f['h'])} m de altura e {br(f['d'], 3)} m de altura útil (cobrimento de {br(ar['cob_' + e], 0)} mm).")

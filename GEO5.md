@@ -12,11 +12,14 @@ Load - LC, abre Bearing cap., Settlement e Dimensioning e salva o relatório em 
 - **Base circular:** quadrado de mesma área, tanto na área efetiva (lado − 2e; lado) quanto no recalque. O GEO5 não dimensiona a armadura dela.
 - **Earth resistance:** pressão na altura t do bloco da base (sem o degrau) vezes a menor dimensão da base. As opções "1/3 e 2/3" usam na conta os pesos 0,3 e 0,7.
 - **Recalque:** Boussinesq com a tensão de contato linear menos a geostática; ponto característico a 0,37 da dimensão.
-- **Momento na sapata:** seção na face do pilar. A tensão é a de contato vezes (V − G)/V: o peso da terra não é descontado.
+- **Momento na sapata:** seção na face do pilar. A tensão é a de contato vezes (V − G)/V: o peso da terra não é descontado. O trapézio de tensões do balanço
+  é tomado sempre com o valor maior na ponta, mesmo no lado em que ele fica junto ao pilar.
 - **Degrau e chanfro:** a seção fica na borda do degrau, com a altura só da base, e a punção usa essa borda como se fosse o pilar.
   No degrau circular o braço da flexão vai até a face do pilar. O programa verifica também a face do pilar com a altura total.
 - **Punção:** NBR 6118, com o momento resultante no pilar (sem H·t), K e Wp na direção da excentricidade, d médio e ρ = As das barras em x / (h · (x + y)/2). O programa dimensiona com a menor taxa das duas direções.
   Quando o contorno passa da borda, esse lado some, os dois cantos dele ficam retos e as linhas vizinhas vão até a borda.
+- **Corrida, cisalhamento:** duas linhas de 1 m, K pela relação cx/1 m e Wp = cx + 2a.
+- **Settings > Edit:** o programa abre a janela só quando método, zona de influência, γc, excentricidade ou FS diferem da configuração Brasil. Vesic é o item 10 da lista.
 - **γf:** o GEO5 usa a carga Design como digitada. O programa aplica o γf informado e compara os esforços sem ele.
 
 ## Uso do GEO5 por vários programas
