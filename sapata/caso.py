@@ -11,7 +11,7 @@ GAMMA_W = 10.0
 SEM_AGUA = 1e3
 METODOS = ("Standard approach", "Vesic")
 # Earth resistance (quadro Bearing cap. do GEO5): parcela do empuxo passivo; o resto é repouso
-FRENTE = {"passive": 1.0, "at rest": 0.0, "1/3 pass., 2/3 at rest": 1 / 3, "1/2 pass., 1/2 at rest": 0.5, "2/3 pass., 1/3 at rest": 2 / 3, "not considered": None}
+FRENTE = {"passive": 1.0, "at rest": 0.0, "1/3 pass., 2/3 at rest": 0.3, "1/2 pass., 1/2 at rest": 0.5, "2/3 pass., 1/3 at rest": 0.7, "not considered": None}   # pesos medidos no GEO5
 CONTATO = ("profile", "angle", "mu")
 GEOST = ("from original ground", "from finished grade", "not considered")
 CONCRETOS, ACOS = tuple(range(10, 95, 5)), (250, 500, 600)      # catálogo do GEO5 na NBR 6118

@@ -10,8 +10,8 @@ from .caso import GAMMA_W, SEM_AGUA
 from .croquis import br
 from .documento import Documento, para_docx, para_html, para_latex, para_pdf
 
-FRENTE = {"passive": "empuxo passivo", "at rest": "empuxo em repouso", "1/3 pass., 2/3 at rest": "1/3 do passivo e 2/3 do repouso",
-          "1/2 pass., 1/2 at rest": "metade do passivo e metade do repouso", "2/3 pass., 1/3 at rest": "2/3 do passivo e 1/3 do repouso",
+FRENTE = {"passive": "empuxo passivo", "at rest": "empuxo em repouso", "1/3 pass., 2/3 at rest": "1/3 do passivo e 2/3 do repouso (0,3 e 0,7 na conta, como no GEO5)",
+          "1/2 pass., 1/2 at rest": "metade do passivo e metade do repouso", "2/3 pass., 1/3 at rest": "2/3 do passivo e 1/3 do repouso (0,7 e 0,3 na conta, como no GEO5)",
           "not considered": "não considerada"}
 GEOST = {"from original ground": "a partir do terreno original", "from finished grade": "a partir do terreno acabado", "not considered": "não descontada"}
 VERIF = {"capacidade": "Capacidade de carga vertical", "deslizamento": "Capacidade horizontal (deslizamento)", "excentricidade": "Excentricidade relativa",

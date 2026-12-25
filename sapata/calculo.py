@@ -87,7 +87,7 @@ def _frente(c, m, q):
         v = w * (sm * kp + 2 * cm["c"] * math.sqrt(kp)) + (1 - w) * sm * k0
         s += v * (f["z1"] - f["z0"])
     H = math.hypot(q["Hx"], q["Hy"])
-    larg = m["Y"]                                                    # o GEO5 usa sempre a largura y da sapata
+    larg = m["Y"] if m["strip"] or m["circular"] else min(m["X"], m["Y"])      # o GEO5 usa a menor dimensão da base
     return s * larg
 
 

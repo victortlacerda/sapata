@@ -60,9 +60,12 @@ def comparar(c, r, geo):
             if g["a"] and p["critica"]:
                 s = min(p["secoes"], key=lambda x: abs(x["a"] - g["a"]))
                 par("Punção: tensão no contorno crítico, sem γf (MPa)", s["tsd"] / gf / 1e3, g["tsd"])
-                par("Punção: resistência no contorno crítico (MPa)", s["trd1"] / 1e3, g["trd1"])
+                f, m = con["flexao"], r["modelo"]
+                rg = p["rho"] if m["strip"] else f["x"]["As_adot"] / (m["tb"] * (m["X"] + m["Y"]) / 2)   # o GEO5 usa só as barras em x, na largura média
+                par("Punção: resistência no contorno crítico, com a taxa do GEO5 (MPa)", min(s["trd1"] * (rg / p["rho"]) ** (1 / 3), p["trd2"]) / 1e3, g["trd1"])
     nota = (f"Tolerância de {TOL:.0f} % (3 % na capacidade de carga e na rotação e 4 % na zona de influência, que dependem da divisão numérica do solo) ou do arredondamento do relatório do GEO5. O GEO5 usa as cargas de cálculo como foram digitadas; por isso os esforços no "
-            "concreto são comparados sem o γf = " + f"{gf:.2f}".replace(".", ",") + " que esta memória aplica no dimensionamento.")
+            "concreto são comparados sem o γf = " + f"{gf:.2f}".replace(".", ",") + " que esta memória aplica no dimensionamento."
+            + ("" if r["modelo"]["strip"] else " Na punção o GEO5 usa a taxa das barras em x na largura média da base; o dimensionamento usa a menor taxa das duas direções, e a comparação refaz a resistência com a taxa do GEO5."))
     if geo.get("nao_levados"):
         nota += " Itens do caso que não foram ao GEO5 e por isso não entram na comparação: " + "; ".join(geo["nao_levados"]) + "."
     return {"linhas": linhas, "fora": fora, "confere": not fora, "nota": nota}
