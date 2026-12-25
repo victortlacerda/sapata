@@ -28,6 +28,8 @@ CAMPOS = {"centric": (("x", "y"), ()), "eccentric": ((), ("ax", "ay", "bx", "by"
 CONCRETOS = tuple(range(10, 95, 5))
 ACOS = (250, 500, 600)
 FRENTE = tuple(caso.FRENTE)   # ordem da lista Earth resistance
+METODOS = {"Standard approach": 0, "Vesic": 10}                # posição na lista Analysis for drained conditions
+BRASIL = {"metodo": "Standard approach", "pct": 10.0, "gama_c": 1.4, "e_adm": 0.333, "FS_v": 3.0, "FS_h": 1.5}
 GEOST = ("from original ground", "from finished grade", "not considered")
 LEGENDAS = {"geometria": "geometria (Geometry)", "cargas": "cargas (Load)", "capacidade": "capacidade de carga (Bearing cap.)", "recalque": "recalque (Settlement)",
             "armadura": "armadura e punção (Dimensioning)"}
@@ -54,6 +56,43 @@ def digitar_varios(t, pares):
             falta.append((campo, v, casas))
     for campo, v, casas in falta:
         t.digitar(campo, v, casas)
+
+
+def configurados(c):
+    """Valores da janela Settings > Edit que o caso pede, na ordem do relatório."""
+    return {"metodo": c["metodo"], "pct": c["pct"] if c["zona"] == "percentage" else BRASIL["pct"], "gama_c": c["material"]["gama_c"],
+            "e_adm": c["e_adm"], "FS_v": c["FS_v"], "FS_h": c["FS_h"]}
+
+
+def ajustes(t, c):
+    """Settings > Edit: só abre quando o caso difere da configuração Brasil."""
+    q = configurados(c)
+    if all(q[k] == v if isinstance(v, str) else abs(q[k] - v) < 1e-9 for k, v in BRASIL.items()):
+        return
+    abre(t, "Settings")
+    t.botao("Edit").click()
+    w = t.janela(60, "Edit current settings")
+    if w is None:
+        raise G.ErroGeo5("A janela Edit current settings não abriu")
+    time.sleep(3)
+    aba = next(x for x in w.descendants() if x.class_name() == "TEnvTabControlInPageControl")
+
+    def campos(x, n):
+        aba.click(coords=(x, 11))
+        time.sleep(2)
+        cs = t.campos(w)
+        if len(cs) != n:
+            raise G.ErroGeo5(f"A janela Settings mostrou {len(cs)} campos e o programa esperava {n}")
+        return cs
+    cs = campos(255, 4)                                       # Spread Footing: e, SFv, SFh, SFt
+    t.lista(t.ctrl("TEnvDropDown", w)[1], METODOS[q["metodo"]])
+    for cp, k, casas in zip(cs, ("e_adm", "FS_v", "FS_h"), (3, 2, 2)):
+        t.digitar(cp, q[k], casas)
+    t.digitar(campos(170, 1)[0], q["pct"], 1)                 # Settlement
+    t.digitar(campos(60, 2)[0], q["gama_c"], 2)               # Materials and standards
+    t.botao("OK", w).click()
+    time.sleep(2)
+    t.erro()
 
 
 def fundacao(t, c):
@@ -163,7 +202,7 @@ def cargas(t, c):
 
 
 def preencher(t, c, log=print):
-    for nome, f in (("Foundation", fundacao), ("Geometry", geometria), ("Material", material), ("GWT + subsoil", agua), ("Footing bottom", contato), ("Load", cargas)):
+    for nome, f in (("Settings", ajustes), ("Foundation", fundacao), ("Geometry", geometria), ("Material", material), ("GWT + subsoil", agua), ("Footing bottom", contato), ("Load", cargas)):
         log(f"  quadro {nome}")
         f(t, c)
 
@@ -200,14 +239,10 @@ def recalque(t, c):
 
 
 def nao_levados(c):
-    """O que o caso pede e o programa não ajusta na configuração Brasil do GEO5."""
+    """O que o caso pede e o programa não leva ao GEO5."""
     out = []
-    if c["metodo"] != "Standard approach":
-        out.append(f"método {c['metodo']} (o GEO5 calcula com Standard approach)")
-    if c["zona"] != "percentage" or abs(c["pct"] - 10) > 1e-9:
-        out.append("restrição da zona de influência (a configuração Brasil usa 10 % de σor)")
-    if abs(c["material"]["gama_c"] - 1.4) > 1e-9:
-        out.append("γc (a configuração Brasil usa 1,40)")
+    if c["zona"] != "percentage":
+        out.append("zona de influência pela resistência estrutural (o GEO5 calcula com 10 % de σor)")
     if not tem_dimensionamento(c):
         out.append("armadura e punção (o GEO5 não dimensiona sapata circular)")
     return out
@@ -304,6 +339,10 @@ def ler_relatorio(txt):
            "e_rel": um("Max. overall eccentricity") or um("Maximum eccentricity et") or 0.0, "Spd": um("Design magnitude of earth resistance", hor), "Rh": um("Horizontal bearing capacity\t", hor),
            "H": um("Extreme horizontal force", hor), "FS_h": um("Factor of safety", hor), "s": um("Foundation settlement", rec), "s_centro": um("Settlement of foundation center point", rec),
            "zona": um("Depth of influence zone", rec), "rot_x": um("Rotation in direction of width", rec) if corrida else um("Rotation in direction of x", rec), "rot_y": um("Rotation in direction of y", rec), "rot_max": um("Max. rotation of foundation", rec)}
+    m = re.search(r"Analysis for drained conditions :\s*([^\n\t]+)", t)
+    out["config"] = {"metodo": m[1].strip() if m else "", **{k: (lambda x: _f(x[1]) if x else None)(re.search(re.escape(rot) + r"[^\d\n]*" + NUM, t)) for k, rot in (
+        ("pct", "Coeff. of restriction of influence zone"), ("gama_c", "Partial factor on concrete"), ("e_adm", "Allowable eccentricity"),
+        ("FS_v", "Safety factor for vertical bearing capacity"), ("FS_h", "Safety factor for sliding resistance"))}}
     out["cargas"] = [{"nome": m[1].strip(), "tipo": m[2].lower(), **dict(zip(("N", "My", "Hx") if corrida else ("N", "Mx", "My", "Hx", "Hy"), map(_f, m[3].split("\t"))))}
                      for m in re.finditer(r"\n\d+\tYes\t+([^\t\n]+)\t(Design|Service)\t((?:-?[\d,]+\t){2,4}-?[\d,]+)", t)]
     out["flexao"] = {}
@@ -334,6 +373,10 @@ def conferir_entrada(c, r):
         ks = ("N", "Mx", "My", "Hx", "Hy")
         if a["tipo"] != b["tipo"] or any(abs(a.get(k, 0) - b[k]) > 0.0051 for k in ks):
             erros.append(f"carga {b['nome']}")
+    for k, v in configurados(c).items():
+        x = r["config"][k]
+        if x is None or (x != v if isinstance(v, str) else abs(x - v) > 0.0051):
+            erros.append(f"Settings {k}: GEO5 {x}, caso {v}")
     for e, f in r["flexao"].items():
         ar = c["armadura"]
         if f["n"] != ar[f"n{e}"] or abs(f["phi"] - ar[f"phi_{e}"]) > 0.051 or abs(f["cob"] - ar[f"cob_{e}"]) > 0.051:

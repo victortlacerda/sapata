@@ -22,14 +22,12 @@ def comparar(c, r, geo):
             fora.append(nome)
     fixo = {x.split(" (")[0].split(" informados")[0] for x in geo.get("nao_levados", ())}
     cap, hor = r["critica_v"]["cap"], r["critica_h"]["cap"]
-    padrao, gc = c["metodo"] == "Standard approach", not any(x.startswith("γc") for x in fixo)
-    zona = not any(x.startswith("restrição") for x in fixo)
+    zona = not any(x.startswith("zona") for x in fixo)
     par("Peso da sapata G (kN)", r["perm"]["G"], geo["G"])
     par("Peso da terra sobre a sapata Z (kN)", r["perm"]["Z"], geo["Z"])
     par("Tensão de contato σ (kPa)", cap["sigma"], geo["sigma"])
-    if padrao:
-        par("Capacidade de carga Rd (kPa)", cap["R"], geo["R"], tol=3.0)
-        par("FS à capacidade de carga", r["FS_v"], geo["FS_v"], tol=3.0)
+    par("Capacidade de carga Rd (kPa)", cap["R"], geo["R"], tol=3.0)
+    par("FS à capacidade de carga", r["FS_v"], geo["FS_v"], tol=3.0)
     par("Excentricidade total et", r["e_rel"], geo["e_rel"], 3, 0.0011)
     if geo.get("Rh") and geo.get("H"):
         semfrente = c["frente"] == "not considered"
@@ -48,21 +46,20 @@ def comparar(c, r, geo):
             par("Rotação máxima (mm/m)", math.hypot(rec["rot_x"], rec["rot_y"]), geo["rot_max"], 3, 0.03, tol=3.0)
     con = r["critica_c"]["conc"]
     gf = c["material"]["gama_f"]
-    if gc:
-        for e, f in geo["flexao"].items():
-            if e in con["flexao"]:
-                par(f"Momento na sapata em {e}, sem γf (kN·m)", con["flexao"][e]["M"], f["MSd"], abs_=0.1)
-                par(f"Momento resistente em {e} (kN·m)", con["flexao"][e]["MRd"], f["MRd"], abs_=0.1)
-        p, g = (r["critica_p"]["conc"]["puncao"] or {}), geo.get("puncao")
-        if p and g:
-            par("Punção: tensão no contorno do pilar, sem γf (MPa)", p["tsd0"] / gf / 1e3, g["tsd0"])
-            par("Punção: resistência no contorno do pilar (MPa)", p["trd2"] / 1e3, g["trd2"])
-            if g["a"] and p["critica"]:
-                s = min(p["secoes"], key=lambda x: abs(x["a"] - g["a"]))
-                par("Punção: tensão no contorno crítico, sem γf (MPa)", s["tsd"] / gf / 1e3, g["tsd"])
-                f, m = con["flexao"], r["modelo"]
-                rg = p["rho"] if m["strip"] else f["x"]["As_adot"] / (m["tb"] * (m["X"] + m["Y"]) / 2)   # o GEO5 usa só as barras em x, na largura média
-                par("Punção: resistência no contorno crítico, com a taxa do GEO5 (MPa)", min(s["trd1"] * (rg / p["rho"]) ** (1 / 3), p["trd2"]) / 1e3, g["trd1"])
+    for e, f in geo["flexao"].items():
+        if e in con["flexao"]:
+            par(f"Momento na sapata em {e}, sem γf (kN·m)", con["flexao"][e]["M"], f["MSd"], abs_=0.1)
+            par(f"Momento resistente em {e} (kN·m)", con["flexao"][e]["MRd"], f["MRd"], abs_=0.1)
+    p, g = (r["critica_p"]["conc"]["puncao"] or {}), geo.get("puncao")
+    if p and g:
+        par("Punção: tensão no contorno do pilar, sem γf (MPa)", p["tsd0"] / gf / 1e3, g["tsd0"])
+        par("Punção: resistência no contorno do pilar (MPa)", p["trd2"] / 1e3, g["trd2"])
+        if g["a"] and p["critica"]:
+            s = min(p["secoes"], key=lambda x: abs(x["a"] - g["a"]))
+            par("Punção: tensão no contorno crítico, sem γf (MPa)", s["tsd"] / gf / 1e3, g["tsd"])
+            f, m = con["flexao"], r["modelo"]
+            rg = p["rho"] if m["strip"] else f["x"]["As_adot"] / (m["tb"] * (m["X"] + m["Y"]) / 2)   # o GEO5 usa só as barras em x, na largura média
+            par("Punção: resistência no contorno crítico, com a taxa do GEO5 (MPa)", min(s["trd1"] * (rg / p["rho"]) ** (1 / 3), p["trd2"]) / 1e3, g["trd1"])
     nota = (f"Tolerância de {TOL:.0f} % (3 % na capacidade de carga e na rotação e 4 % na zona de influência, que dependem da divisão numérica do solo) ou do arredondamento do relatório do GEO5. O GEO5 usa as cargas de cálculo como foram digitadas; por isso os esforços no "
             "concreto são comparados sem o γf = " + f"{gf:.2f}".replace(".", ",") + " que esta memória aplica no dimensionamento."
             + ("" if r["modelo"]["strip"] else " Na punção o GEO5 usa a taxa das barras em x na largura média da base; o dimensionamento usa a menor taxa das duas direções, e a comparação refaz a resistência com a taxa do GEO5."))
