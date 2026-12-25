@@ -217,7 +217,7 @@ def _recalque(d, c, r, figs):
         d.p(f"Limite de {br(c['rot_max'])} mm/m: **{ok(r['verificacoes']['rotacao'])}**.")
 
 
-def _contornos(d, p, m, onde):
+def _contornos(d, p, m, onde, borda="da base"):
     txt = f"{onde[0].upper()}{onde[1:]}: u0 = {br(p['u0'])} m e d = {br(p['d'], 3)} m."
     if p["M"] > 1e-9:
         txt += (f" O momento resultante no pilar é MSd = {br(p['M'])} kN·m; " + ("para as duas linhas" if m["strip"] else "com o contorno projetado na direção da excentricidade") + f", K = {br(p['K'])} "
@@ -228,7 +228,7 @@ def _contornos(d, p, m, onde):
     s = p["critica"]
     if s:
         d.p(f"Entre os contornos de 0,5d a 2d, o crítico fica a a = {br(s['a'], 3)} m, com u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada. " +
-            ("O contorno passa da borda da base: desse lado ele se interrompe, e as linhas vizinhas seguem retas até a borda. " if not m["strip"] and s.get("cortado") else "") +
+            ("O contorno passa da borda " + borda + ": desse lado ele se interrompe, e as linhas vizinhas seguem retas até a borda. " if not m["strip"] and s.get("cortado") else "") +
             ("Taxa de armadura: " if m["strip"] else "Taxa de armadura: a menor das duas direções, ") + f"ρ = {br(100 * p['rho'], 3)} %.")
         d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}{mom('W_p')}={tx(s['tsd'])}\ kPa")
         d.eq(rf"\tau_{{Rd1}}=0{{,}}13\left(1+\sqrt{{\frac{{20}}{{d}}}}\right)(100\,\rho\,f_{{ck}})^{{1/3}}\,\frac{{2d}}{{a}}={tx(s['trd1'])}\ kPa")
@@ -268,7 +268,7 @@ def _concreto(d, c, r, figs):
     _contornos(d, p, m, "na borda " + peca.replace("no ", "do ") + ", com a altura da base" if dois else "no contorno da parede" if m["strip"] else "no contorno do pilar")
     d.img(figs.get("puncao"), "Contornos verificados (o crítico em vermelho)")
     if p["pilar"]:
-        _contornos(d, p["pilar"], m, "no contorno do pilar, com a altura total")
+        _contornos(d, p["pilar"], m, "no contorno do pilar, com a altura total", peca.replace("no ", "do "))
     d.p(f"Resultado: **{ok(r['verificacoes']['puncao'])}**" + ((", sem armadura transversal." if m["strip"] else ", sem armadura de punção.") if r["verificacoes"]["puncao"] else ". Aumente a espessura da sapata."))
 
 

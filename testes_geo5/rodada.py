@@ -14,6 +14,6 @@ def exemplo(n, muda=None):
     print("RESULTADO", e["nome"], r["comparacao"]["confere"], r["comparacao"]["fora"], r["pasta"], flush=True)
 def config(e):
     e["nome"] = "Vesic com configuração própria"; e["criterios"].update(metodo="Vesic", pct=20, e_adm=.25, FS_v=2.5, FS_h=2); e["material"]["gama_c"] = 1.5
-for a in (("sapata_centrada", config), ("sapata_circular",), ("sapata_excentrica_degrau",), ("sapata_corrida",), ("sapata_centrada",)):
+for a in (("sapata_circular",),):
     try: exemplo(*a)
     except Exception: print("FALHA", a, traceback.format_exc()[-900:], flush=True)

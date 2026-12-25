@@ -16,6 +16,8 @@ import time
 import warnings
 from pathlib import Path
 
+from pywinauto.controls.hwndwrapper import InvalidWindowHandle
+
 warnings.filterwarnings("ignore", message="32-bit application")
 
 PASTA_PADRAO = r"C:\Users\User\Desktop\GEO5 2024 EN"
@@ -71,6 +73,19 @@ class Geo5:
 
     # ------------------------------------------------------------------ abrir / fechar
     def abrir(self, timeout=120):
+        """Abre o módulo. A janela de abertura pode sumir no meio da procura: nesse caso fecha este processo e tenta de novo."""
+        for tentativa in range(3):
+            try:
+                return self._abrir(timeout)
+            except InvalidWindowHandle:
+                if tentativa == 2:
+                    raise
+                self.log("  a janela do GEO5 mudou durante a abertura; abrindo de novo")
+                self.proc.kill()                     # só o processo que este programa abriu
+                self.proc.wait(20)
+                time.sleep(3)
+
+    def _abrir(self, timeout):
         self.proc = subprocess.Popen([str(self.exe)], cwd=str(self.exe.parent))
         self.app = _app().connect(process=self.proc.pid, timeout=timeout)
         t0 = time.time()
