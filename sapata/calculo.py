@@ -208,7 +208,7 @@ def altura(m, x=None, y=None):
 
 
 def armar(c, m, b):
-    """Momento nas faces do pilar pela tensão líquida (sem o peso da sapata e da terra), armadura e punção."""
+    """Momento na seção S1 (0,15 do lado do pilar para dentro da face) pela tensão líquida (sem o peso da sapata e da terra), armadura e punção."""
     q, mt, ar = b["carga"], c["material"], c["armadura"]
     mal = tensoes.malha(m["base"], 80)
     N = q["N"]
@@ -217,6 +217,8 @@ def armar(c, m, b):
         return None
     dA, sg = mal["dx"] * mal["dy"], ct["sig"]
     x0, x1, y0, y1 = S.caixa(m["pilar"])
+    ix, iy = 0.15 * (x1 - x0), 0.15 * (y1 - y0)                  # seção de referência S1
+    x0, x1, y0, y1 = x0 + ix, x1 - ix, y0 + iy, y1 - iy
     f = {}
     dx, dy = ar["cob_x"] / 1000 + ar["phi_x"] / 2000, ar["cob_y"] / 1000 + ar["phi_y"] / 2000
     for eixo, u, faces, phi, n, rec in (("x", mal["x"], (x0, x1), ar["phi_x"], ar["nx"], dx), ("y", mal["y"], (y0, y1), ar["phi_y"], ar["ny"], dy)):

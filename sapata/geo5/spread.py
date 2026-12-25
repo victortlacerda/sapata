@@ -76,7 +76,9 @@ def geometria(t, c):
         t.lista(max(t.ctrl("TEnvDropDown"), key=lambda x: x.rectangle().left), 0 if g["pilar"] == "ret" else 1)
     bas, ext = CAMPOS[g["forma"]]
     bas = bas + (("cx",) if g["forma"] == "strip" else ("cx", "cy") if g["pilar"] == "ret" else ("c",))
-    cols = t.colunas(ativos=True)
+    cols = t.colunas(ativos=False)
+    if g["forma"] in ("strip", "eccentric", "step_eccentric", "batter_eccentric"):
+        cols[0] = cols[0][2:]                                 # x e y totais: calculados pelo GEO5, não se digitam
     if len(cols[0]) < len(bas) or (ext and len(cols[1]) != len(ext)):
         raise G.ErroGeo5(f"O quadro Geometry mostrou {[len(x) for x in cols]} campos e o programa esperava {len(bas)} e {len(ext)}")
     digitar_varios(t, [(cp, g[k], 3) for cp, k in zip(cols[0], bas)] + [(cp, g[k], 3) for cp, k in zip(cols[1] if ext else [], ext)])
@@ -139,6 +141,11 @@ def preencher(t, c, log=print):
         f(t, c)
 
 
+def tem_dimensionamento(c):
+    """O GEO5 não tem o quadro Dimensioning para as sapatas circulares."""
+    return c["geometria"]["forma"] not in ("circular", "step_circular")
+
+
 def dimensionamento(t, c):
     a = c["armadura"]
     abre(t, "Dimensioning")
@@ -175,6 +182,8 @@ def nao_levados(c):
         out.append("restrição da zona de influência (a configuração Brasil usa 10 % de σor)")
     if abs(c["material"]["gama_c"] - 1.4) > 1e-9:
         out.append("γc (a configuração Brasil usa 1,40)")
+    if not tem_dimensionamento(c):
+        out.append("armadura e punção (o GEO5 não dimensiona sapata circular)")
     if c["contato"]["tipo"] != "profile":
         out.append("atrito e adesão da base informados à parte (o GEO5 usa os do perfil)")
     return out
@@ -219,8 +228,9 @@ def rodar(c, destino, pasta_exe=None, log=print):
             foto("capacidade")
             recalque(t, c)
             foto("recalque")
-            dimensionamento(t, c)
-            foto("armadura")
+            if tem_dimensionamento(c):
+                dimensionamento(t, c)
+                foto("armadura")
             arq = g.exportar_relatorio(destino / "spread_footing_relatorio.txt")
             try:
                 g.salvar_como(destino / "spread_footing.gpa")

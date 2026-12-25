@@ -22,6 +22,8 @@ CASOS = {
  "H_rigida": dict(geometria=ge("centric", x=2.4, y=2.0, cx=.5, cy=.3, t=.6), cargas=cg(900, 0, 0, 0, 0), nip=4.0),
  "I_deg_circ": dict(geometria=ge("circ_step", x=2.4, y=2.0, dvp=1.2, cx=.4, cy=.3, t=.35, tv=.45), cargas=cg(800, 0, 0, 0, 0)),
 }
+VAR = [(700, 0, 0, 0, 0), (700, 0, 90, 0, 0), (700, 0, 45, 0, 0), (700, 0, 0, 60, 0), (700, 90, 0, 0, 0), (700, 45, 0, 0, 0), (700, 0, 0, 0, 60), (700, 60, 60, 0, 0), (1400, 0, 90, 0, 0)]
+CASOS["J_varias"] = dict(geometria=ge("centric", x=2.4, y=2.0, cx=.5, cy=.3, t=.6), cargas=[dict(zip(("nome", "tipo", "N", "Mx", "My", "Hx", "Hy"), (f"V{i}", "design", *v))) for i, v in enumerate(VAR, 1)] + cg(700, 0, 0, 0, 0)[1:])
 def f(g, n):
     try: foto(g.main.handle, S / f"{n}.png")
     except Exception as e: print("foto", e)
@@ -33,46 +35,38 @@ def lista(w, n):
             except Exception: pass
 quais = sys.argv[1:] or list(CASOS)
 if __name__ == "__main__":
+    import win32gui, win32process
     xml = P.perfil(b, S / "perfil.xml")
-    with trava.usar(print, espera=20000):
+    with trava.usar(print, espera=80000):
         t0 = time.time(); sc = G.Geo5("sheeting_check")
         try: sc.abrir(); sc.importar_xml(xml); sc.copiar_dados()
         finally: sc.fechar()
-        g = G.Geo5("spread_footing"); t = Tela(g, S)
-        try:
-            g.abrir()
-            for i, n in enumerate(quais):
-                c = {**b, **CASOS[n]}; (S / f"{n}.json").write_text(json.dumps(c, default=str), encoding="utf-8")
-                try:
-                    m = g._visivel("TMsgBox")
-                    if m is not None: g._responder(m, ("No", "OK"))
-                    if i: g._menu(["%e", "{DOWN}", "{DOWN}", "{DOWN}", "{DOWN}", "{ENTER}"], lambda: g._visivel("TGeoDlgClipboardPaste") or g._visivel("TMsgBox"))
-                    m = g._visivel("TMsgBox")
-                    if m is not None: g._responder(m, ("No",)); time.sleep(1.5)
-                    w = g._visivel("TGeoDlgClipboardPaste")
-                    if w is not None: t.botao("OK", w).click(); time.sleep(2)
-                    elif not i: g.colar_dados_novo()
-                    P.preencher(t, c); P.abre(t, "Geometry"); f(g, n + "_geo")
-                    P.abre(t, "Bearing cap.")
-                    if n[0] == "A":
-                        for k in range(5):
-                            t.lista(t.ctrl("TEnvDropDown")[2], k); f(g, f"frente{k}")
-                        t.lista(t.ctrl("TEnvDropDown")[1], 1); f(g, "contato1"); t.lista(t.ctrl("TEnvDropDown")[1], 0)
-                    t.lista(t.ctrl("TEnvDropDown")[2], 1 if n[0] != "C" else 2); f(g, n + "_cap")
-                    P.abre(t, "Settlement"); f(g, n + "_rec"); lista(g.main, n + "_rec")
-                    P.dimensionamento(t, c); f(g, n + "_dim")
-                    g.exportar_relatorio(S / f"{n}_rel.txt"); print("ok", n, round(time.time() - t0), flush=True)
-                except Exception as e:
-                    print("ERRO", n, repr(e)[:400], flush=True); f(g, n + "_erro")
-                    for _ in range(3):
-                        w = t.janela(1)
-                        if w: w.type_keys("{ESC}"); time.sleep(.6)
-            # por último, porque a janela Edit pode travar a sessão
-            P.abre(t, "Footing bottom"); t.lista(t.ctrl("TEnvDropDown")[0], 1); f(g, "contato_solo"); lista(g.main, "contato_solo"); t.lista(t.ctrl("TEnvDropDown")[0], 0)
-            import win32gui, win32process
-            P.abre(t, "Settings"); pid = win32process.GetWindowThreadProcessId(g.main.handle)[1]; t.botao("Edit").click(); time.sleep(5)
-            js = []; win32gui.EnumWindows(lambda h, _: js.append(h) if win32process.GetWindowThreadProcessId(h)[1] == pid and win32gui.IsWindowVisible(h) else None, None)
-            for h in js: print("janela", h, win32gui.GetClassName(h), repr(win32gui.GetWindowText(h)), win32gui.GetWindowRect(h), win32gui.IsWindowEnabled(h), flush=True)
-            for k, h in enumerate(h for h in js if h != g.main.handle and win32gui.GetClassName(h) != "TApplication"):
-                w = g.app.window(handle=h).wrapper_object(); foto(h, S / f"ajustes{k}.png"); lista(w, f"ajustes{k}"); w.type_keys("{ESC}"); time.sleep(1)
-        finally: g.fechar()
+        for n in quais:                                   # uma sessão limpa por caso
+            c = {**b, **CASOS[n]}; (S / f"{n}.json").write_text(json.dumps(c, default=str), encoding="utf-8")
+            g = G.Geo5("spread_footing"); t = Tela(g, S)
+            def janelas():
+                pid, js = win32process.GetWindowThreadProcessId(g.main.handle)[1], []
+                win32gui.EnumWindows(lambda h, _: js.append(h) if win32process.GetWindowThreadProcessId(h)[1] == pid and win32gui.IsWindowVisible(h) and h != g.main.handle and win32gui.GetClassName(h) != "TApplication" else None, None)
+                return js
+            def ver(nome, espera=45):
+                t1 = time.time()
+                while not janelas() and time.time() - t1 < espera: time.sleep(.5)
+                print("janelas", nome, round(time.time() - t1), [(win32gui.GetClassName(h), win32gui.GetWindowText(h)) for h in janelas()], flush=True); time.sleep(2)
+                for k, h in enumerate(janelas()):
+                    w = g.app.window(handle=h).wrapper_object(); foto(h, S / f"{nome}{k}.png"); lista(w, f"{nome}{k}"); w.type_keys("{ESC}"); time.sleep(1)
+            try:
+                g.abrir(); g.colar_dados_novo(); P.preencher(t, c, lambda s: None); P.abre(t, "Geometry"); f(g, n + "_geo")
+                P.abre(t, "Bearing cap."); t.lista(t.ctrl("TEnvDropDown")[2], 1); f(g, n + "_cap")
+                if n[0] == "J":
+                    for k in (5, 6, 7): t.lista(t.ctrl("TEnvDropDown")[2], k); f(g, f"frente{k}")
+                P.abre(t, "Settlement"); f(g, n + "_rec")
+                if P.tem_dimensionamento(c): P.dimensionamento(t, c); f(g, n + "_dim")
+                if n[0] == "J":
+                    for k in range(1, 10): t.lista(t.ctrl("TEnvDropDown")[0], k); time.sleep(1); f(g, f"J_dim{k}")
+                    t.botao("In detail").click(); ver("detalhe")
+                g.exportar_relatorio(S / f"{n}_rel.txt"); print("ok", n, round(time.time() - t0), flush=True)
+                if n[0] == "J":
+                    P.abre(t, "Settings"); t.botao("Edit").click(); ver("ajustes")
+            except Exception as e:
+                print("ERRO", n, repr(e)[:400], flush=True); f(g, n + "_erro")
+            finally: g.fechar()

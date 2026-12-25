@@ -218,7 +218,7 @@ def _concreto(d, c, r, figs):
     b, m, mt, ar = r["critica_c"], r["modelo"], c["material"], c["armadura"]
     k = b["conc"]
     d.h(1, "Armadura longitudinal")
-    d.p(f"Caso de carga “{b['nome']}”. O momento na face do pilar vem da tensão de contato sem o peso da sapata e da terra, que se equilibram direto no solo. Tensão líquida máxima: {br(k['sig_liq'])} kPa.")
+    d.p(f"Caso de carga “{b['nome']}”. O momento é calculado na seção S1, que fica a 0,15 do lado do pilar para dentro da face, e vem da tensão de contato sem o peso da sapata e da terra, que se equilibram direto no solo. Tensão líquida máxima: {br(k['sig_liq'])} kPa.")
     for e, f in k["flexao"].items():
         d.h(2, f"Barras paralelas a {e}")
         d.p(f"Seção de {br(f['b'])} m de largura, {br(f['h'])} m de altura e {br(f['d'], 3)} m de altura útil (cobrimento de {br(ar['cob_' + e], 0)} mm).")
@@ -237,12 +237,12 @@ def _concreto(d, c, r, figs):
     if not p:
         d.p("Na sapata corrida a parede é contínua e não há punção.")
         return
-    d.p(f"Caso de carga “{b['nome']}”, altura útil média d = {br(p['d'], 3)} m. No contorno do pilar, u0 = {br(p['u0'])} m:")
-    d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u_0\,d}}={tx(p['tsd0'])}\ kPa\qquad \tau_{{Rd2}}=0{{,}}27\left(1-\frac{{f_{{ck}}}}{{250}}\right)f_{{cd}}={tx(p['trd2'])}\ kPa")
+    d.p(f"Caso de carga “{b['nome']}”, altura útil média d = {br(p['d'], 3)} m. No contorno do pilar, u0 = {br(p['u0'])} m. O momento resultante no pilar é MSd = {br(p['M'])} kN·m; com o pilar projetado na direção da excentricidade, K = {br(p['K'])} (NBR 6118, tabela 19.2) e Wp0 = {br(p['W0'], 3)} m²:")
+    d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u_0\,d}}+\frac{{K\,M_{{Sd}}}}{{W_{{p0}}\,d}}={tx(p['tsd0'])}\ kPa\qquad \tau_{{Rd2}}=0{{,}}27\left(1-\frac{{f_{{ck}}}}{{250}}\right)f_{{cd}}={tx(p['trd2'])}\ kPa")
     if p["critica"]:
         s = p["critica"]
         d.p(f"Fora do pilar, foram verificados contornos de 0,5d a 2d. O crítico fica a a = {br(s['a'], 3)} m da face, com perímetro u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada.")
-        d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}+\frac{{K_xM_{{Sdx}}}}{{W_{{px}}d}}+\frac{{K_yM_{{Sdy}}}}{{W_{{py}}d}}={tx(s['tsd'])}\ kPa")
+        d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}+\frac{{K\,M_{{Sd}}}}{{W_p\,d}}={tx(s['tsd'])}\ kPa")
         d.eq(rf"\tau_{{Rd1}}=0{{,}}13\left(1+\sqrt{{\frac{{20}}{{d}}}}\right)(100\,\rho\,f_{{ck}})^{{1/3}}\,\frac{{2d}}{{a}}={tx(s['trd1'])}\ kPa")
         d.img(figs.get("puncao"), "Contornos de punção (o crítico em vermelho)")
     else:

@@ -69,6 +69,15 @@ def _area_pol(P):
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1]))) / 2
 
 
+def _W(P, cx, cy, ux, uy):
+    """Wp = ∫|e| dl ao longo do contorno P, com e medido na direção (ux, uy) da excentricidade."""
+    w = 0.0
+    for (xa, ya), (xb, yb) in zip(P, P[1:] + P[:1]):
+        a, b, dl = (xa - cx) * ux + (ya - cy) * uy, (xb - cx) * ux + (yb - cy) * uy, math.hypot(xb - xa, yb - ya)
+        w += dl * (abs(a + b) / 2 if a * b >= 0 else (a * a + b * b) / (2 * abs(a - b)))
+    return w
+
+
 def puncao(m, V, Msx, Msy, d, rho, fck, gc):
     """V: força do pilar (kN); Msx, Msy: momentos em torno de x e de y no pilar (kN·m); d: altura útil média (m)."""
     fcd = fck / gc * 1e3
@@ -77,23 +86,25 @@ def puncao(m, V, Msx, Msy, d, rho, fck, gc):
     c1x, c1y = x1 - x0, y1 - y0
     u0 = 2 * (c1x + c1y) if pil[0] == "ret" else math.pi * 2 * pil[3]
     trd2 = 0.27 * (1 - fck / 250) * fcd
-    tsd0 = V * (1 - area(pil) / A) / (u0 * d)
+    # momento resultante no pilar: a excentricidade fica na direção (ux, uy); C1 e C2 são o pilar projetado nela
+    M = math.hypot(Msx, Msy)
+    ux, uy = (abs(Msy) / M, abs(Msx) / M) if M > 1e-9 else (1.0, 0.0)
+    K = _K(c1x * ux + c1y * uy, c1x * uy + c1y * ux) if pil[0] == "ret" else 0.6
+    P0 = contorno(pil, 0.0)
+    W0 = max(_W(P0, m["px"], m["py"], ux, s * uy) for s in (1, -1))
+    tsd0 = V * (1 - area(pil) / A) / (u0 * d) + K * M / (W0 * d)
     k = min(1 + math.sqrt(0.20 / d), 2.0)
     secs = []
     for a in np.arange(0.5, 2.0001, 0.25) * d:
         P = contorno(pil, a)
         if not all(_dentro(m["base"], x, y) for x, y in P):
             break
-        u = wx = wy = 0.0                                      # Wp = ∫|e| dl em torno dos eixos do pilar
-        for (xa, ya), (xb, yb) in zip(P, P[1:] + P[:1]):
-            dl = math.hypot(xb - xa, yb - ya)
-            u += dl
-            wx += abs((ya + yb) / 2 - m["py"]) * dl
-            wy += abs((xa + xb) / 2 - m["px"]) * dl
+        u = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(P, P[1:] + P[:1]))
+        W = _W(P, m["px"], m["py"], ux, uy)
         F = V * (1 - _area_pol(P) / A)
-        ts = F / (u * d) + _K(c1y, c1x) * abs(Msx) / (wx * d) + _K(c1x, c1y) * abs(Msy) / (wy * d)
+        ts = F / (u * d) + K * M / (W * d)
         tr = min(0.13 * k * (100 * rho * fck) ** (1 / 3) * 2 * d / a * 1e3, trd2)
-        secs.append({"a": float(a), "u": u, "F": F, "tsd": ts, "trd1": tr, "razao": ts / tr, "pts": P, "Wpx": wx, "Wpy": wy})
+        secs.append({"a": float(a), "u": u, "F": F, "tsd": ts, "trd1": tr, "razao": ts / tr, "pts": P, "Wp": W})
     cr = max(secs, key=lambda s: s["razao"], default=None)
-    return {"u0": u0, "tsd0": tsd0, "trd2": trd2, "ok0": tsd0 <= trd2, "k": k, "rho": rho, "secoes": secs, "critica": cr,
+    return {"u0": u0, "tsd0": tsd0, "trd2": trd2, "ok0": tsd0 <= trd2, "K": K, "M": M, "W0": W0, "k": k, "rho": rho, "secoes": secs, "critica": cr,
             "ok": tsd0 <= trd2 and (cr is None or cr["razao"] <= 1), "d": d}
