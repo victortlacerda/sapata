@@ -4,7 +4,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R))
 from sapata import calculo, conferir
 from sapata.geo5 import driver as G, spread as P
-S = R / "testes_geo5/saida3"
+S = R / "testes/geo5"
 for a in sorted(S.glob("*_rel.txt")):
     n = a.name[:-8]
     if sys.argv[1:] and n[0] not in sys.argv[1]: continue

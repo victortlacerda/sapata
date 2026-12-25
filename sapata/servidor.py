@@ -65,9 +65,8 @@ def resumo(caso):
     lin = [("Capacidade de carga vertical (FS)", r["FS_v"], "≥", c["FS_v"], v["capacidade"], 2), ("Deslizamento (FS)", r["FS_h"], "≥", c["FS_h"], v["deslizamento"], 2),
            ("Excentricidade e/B", r["e_rel"], "≤", c["e_adm"], v["excentricidade"], 3), ("Recalque (mm)", r["s"], "≤", c["s_max"], v.get("recalque"), 1),
            ("Rotação (mm/m)", r["rot"], "≤", c["rot_max"], v.get("rotacao"), 2)]
-    lin += [(f"Flexão em {k}: Md/MRd", f["Md"] / f["MRd"], "≤", 1.0, f["ok"], 2) for k, f in con["flexao"].items()]
-    if p:
-        lin.append(("Punção: maior τSd/τRd", max(p["tsd0"] / p["trd2"], p["critica"]["razao"] if p["critica"] else 0), "≤", 1.0, p["ok"], 2))
+    lin += [(f"Flexão em {k}: Md/MRd", f["razao"], "≤", 1.0, f["ok"], 2) for k, f in con["flexao"].items()]
+    lin.append(("Cisalhamento: maior τSd/τRd" if c["geometria"]["forma"] == "strip" else "Punção: maior τSd/τRd", p["razao"], "≤", 1.0, p["ok"], 2))
     return {"ok": r["ok"], "fora": False, "avisos": r["avisos"], "linhas": [dict(zip(("nome", "valor", "sinal", "limite", "ok", "casas"), x)) for x in lin],
             "sigma": cap["sigma"], "R": cap["R"], "zona": r["critica_s"]["rec"]["zona"], "volume": r["perm"]["V_conc"],
             "armadura": [{"eixo": k, "nec": f["As_nec"] * 1e4 if f["As_nec"] else None, "adot": f["As_adot"] * 1e4, "esp": f["esp"] * 100 if f["esp"] else None, "ok": f["ok"]} for k, f in con["flexao"].items()]}

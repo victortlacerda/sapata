@@ -42,6 +42,34 @@ def resistente(As, b, d, fck, fyk, gc, gs):
     return As * fyd * (d - lam * x / 2)
 
 
+def _bloco(fck, fyk, gc, gs):
+    """Tensão do bloco retangular (kPa), fyd (kPa), λ e limite de x/d (NBR 6118, 17.2.2 e 14.6.4.3)."""
+    lam = 0.8 if fck <= 50 else 0.8 - (fck - 50) / 400
+    ac = 0.85 if fck <= 50 else 0.85 * (1 - (fck - 50) / 200)
+    return ac * (1.0 if fck <= 40 else (40 / fck) ** (1 / 3)) * fck / gc * 1e3, fyk / gs * 1e3, lam, 0.45 if fck <= 50 else 0.35
+
+
+def linha_neutra(As, b, fck, fyk, gc, gs):
+    sc, fyd, lam, _ = _bloco(fck, fyk, gc, gs)
+    return As * fyd / (lam * sc * b)
+
+
+def secao(Md, As, larg, s, d, fck, fyk, gc, gs):
+    """Seção de largura variável (degrau ou chanfro): larg nas profundidades s, contadas do topo. As necessária, MRd e x/d."""
+    sc, fyd, lam, lim = _bloco(fck, fyk, gc, gs)
+    ds = s[1] - s[0]
+    F = np.cumsum(np.asarray(larg) * ds) * sc                      # força do bloco com altura y = s + ds/2
+    M = np.cumsum(np.asarray(larg) * (d - s) * ds) * sc
+    n = int(np.searchsorted(s, d))
+    F, M = F[:n], M[:n]
+    i = int(np.searchsorted(M, Md))
+    y = float(np.interp(As * fyd, F, s[:n] + ds / 2)) if As * fyd <= F[-1] else d
+    MRd = float(np.interp(As * fyd, F, M))
+    nec = float(np.interp(Md, M, F)) / fyd if i < n else None
+    xd = y / lam / d
+    return {"As": nec, "MRd": MRd, "xd": xd, "xd_lim": lim, "razao": Md / MRd, "ok": nec is not None and As >= nec - 1e-9 and xd <= lim}
+
+
 def contorno(pil, a, n=16):
     """Contorno a distância a do pilar (cantos arredondados): lista fechada de pontos."""
     if pil[0] == "circ":
@@ -69,42 +97,58 @@ def _area_pol(P):
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1]))) / 2
 
 
-def _W(P, cx, cy, ux, uy):
+def _W(P, cx, cy, ux, uy, livre=None):
     """Wp = ∫|e| dl ao longo do contorno P, com e medido na direção (ux, uy) da excentricidade."""
-    w = 0.0
-    for (xa, ya), (xb, yb) in zip(P, P[1:] + P[:1]):
+    w, livre = 0.0, livre or [True] * len(P)
+    for (xa, ya), (xb, yb), i, j in zip(P, P[1:] + P[:1], livre, livre[1:] + livre[:1]):
+        if not (i and j):
+            continue
         a, b, dl = (xa - cx) * ux + (ya - cy) * uy, (xb - cx) * ux + (yb - cy) * uy, math.hypot(xb - xa, yb - ya)
         w += dl * (abs(a + b) / 2 if a * b >= 0 else (a * a + b * b) / (2 * abs(a - b)))
     return w
 
 
-def puncao(m, V, Msx, Msy, d, rho, fck, gc):
-    """V: força do pilar (kN); Msx, Msy: momentos em torno de x e de y no pilar (kN·m); d: altura útil média (m)."""
+def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite):
+    """V: força do pilar (kN); Msx, Msy: momentos em torno de x e de y no pilar (kN·m); d: altura útil média (m); pil: contorno
+    carregado (o pilar, ou o degrau com a altura só da base); limite: planta que tem de conter os contornos.
+    Na sapata corrida os contornos são duas linhas paralelas à parede, por metro."""
     fcd = fck / gc * 1e3
-    A, pil = m["area"], m["pilar"]
+    A, strip = m["area"], m["strip"]
     x0, x1, y0, y1 = caixa(pil)
     c1x, c1y = x1 - x0, y1 - y0
-    u0 = 2 * (c1x + c1y) if pil[0] == "ret" else math.pi * 2 * pil[3]
     trd2 = 0.27 * (1 - fck / 250) * fcd
+    k = min(1 + math.sqrt(0.20 / d), 2.0)
     # momento resultante no pilar: a excentricidade fica na direção (ux, uy); C1 e C2 são o pilar projetado nela
-    M = math.hypot(Msx, Msy)
+    M = 0.0 if strip else math.hypot(Msx, Msy)
     ux, uy = (abs(Msy) / M, abs(Msx) / M) if M > 1e-9 else (1.0, 0.0)
     K = _K(c1x * ux + c1y * uy, c1x * uy + c1y * ux) if pil[0] == "ret" else 0.6
-    P0 = contorno(pil, 0.0)
-    W0 = max(_W(P0, m["px"], m["py"], ux, s * uy) for s in (1, -1))
-    tsd0 = V * (1 - area(pil) / A) / (u0 * d) + K * M / (W0 * d)
-    k = min(1 + math.sqrt(0.20 / d), 2.0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+
+    def tensao(a):
+        if strip:
+            F, u = V * max(1 - (c1x + 2 * a) / A, 0.0), 2.0
+            return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d), "Wp": 0.0,
+                    "pts": [(x0 - a, y0), (x1 + a, y0), (x1 + a, y1), (x0 - a, y1)]}
+        P0 = contorno(pil, a)
+        P = P0 if limite[0] == "circ" else [(min(max(x, limite[1]), limite[2]), min(max(y, limite[3]), limite[4])) for x, y in P0]
+        livre = [p == q for p, q in zip(P, P0)]                    # o trecho que cai na borda da base não resiste
+        u = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q, i, j in zip(P, P[1:] + P[:1], livre, livre[1:] + livre[:1]) if i and j)
+        if u < 1e-6:
+            return None
+        F, W = V * (1 - _area_pol(P) / A), max(_W(P, cx, cy, ux, s * uy, livre) for s in (1, -1))
+        return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d) + K * M / (W * d), "Wp": W, "pts": P}
+    s0 = tensao(0.0)
     secs = []
     for a in np.arange(0.5, 2.0001, 0.25) * d:
-        P = contorno(pil, a)
-        if not all(_dentro(m["base"], x, y) for x, y in P):
+        if x0 - a < -m["X"] / 2 - 1e-9 or x1 + a > m["X"] / 2 + 1e-9 if strip else limite[0] == "circ" and not all(_dentro(limite, x, y) for x, y in contorno(pil, a)):
             break
-        u = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(P, P[1:] + P[:1]))
-        W = _W(P, m["px"], m["py"], ux, uy)
-        F = V * (1 - _area_pol(P) / A)
-        ts = F / (u * d) + K * M / (W * d)
-        tr = min(0.13 * k * (100 * rho * fck) ** (1 / 3) * 2 * d / a * 1e3, trd2)
-        secs.append({"a": float(a), "u": u, "F": F, "tsd": ts, "trd1": tr, "razao": ts / tr, "pts": P, "Wp": W})
+        s = tensao(a)
+        if s is None:
+            break
+        s["trd1"] = min(0.13 * k * (100 * rho * fck) ** (1 / 3) * 2 * d / a * 1e3, trd2)
+        s["razao"] = s["tsd"] / s["trd1"]
+        secs.append(s)
     cr = max(secs, key=lambda s: s["razao"], default=None)
-    return {"u0": u0, "tsd0": tsd0, "trd2": trd2, "ok0": tsd0 <= trd2, "K": K, "M": M, "W0": W0, "k": k, "rho": rho, "secoes": secs, "critica": cr,
-            "ok": tsd0 <= trd2 and (cr is None or cr["razao"] <= 1), "d": d}
+    rz = max(s0["tsd"] / trd2, cr["razao"] if cr else 0.0)
+    return {"u0": s0["u"], "tsd0": s0["tsd"], "F0": s0["F"], "trd2": trd2, "ok0": s0["tsd"] <= trd2, "K": K, "M": M, "W0": s0["Wp"], "k": k, "rho": rho,
+            "secoes": secs, "critica": cr, "razao": rz, "ok": rz <= 1, "d": d}

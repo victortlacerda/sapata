@@ -66,5 +66,15 @@ for f in formas.FORMAS:
         c["cargas"] = [{**x, "Mx": 0, "Hy": 0, "N": 300} for x in c["cargas"]]
     r = calculo.calcular(caso.normalizar(c))
     perto(f"{f}: calcula", float(not r["fora"] and 0 < r["s"] < 100), 1, 0)
+# relatórios reais do GEO5 guardados em testes/geo5: o cálculo próprio tem de conferir em todas as linhas
+from sapata import conferir  # noqa: E402
+from sapata.geo5 import driver, spread  # noqa: E402
+for rel in sorted((Path(__file__).resolve().parent / "geo5").glob("*_rel.txt")):
+    c = json.loads(rel.with_name(rel.name.replace("_rel.txt", ".json")).read_text(encoding="utf-8"))
+    g = spread.ler_relatorio(driver.ler_relatorio(rel))
+    g["nao_levados"] = spread.nao_levados(c)
+    spread.conferir_entrada(c, g)
+    k = conferir.comparar(c, calculo.calcular(c), g)
+    perto(f"GEO5 {rel.stem[:-4]}: {len(k['linhas'])} valores {k['fora'] or ''}", len(k["fora"]), 0, 0)
 print("Tudo certo." if not ruim else f"{ruim} ERRO(S)")
 sys.exit(bool(ruim))

@@ -27,7 +27,7 @@ CAMPOS = {"centric": (("x", "y"), ()), "eccentric": ((), ("ax", "ay", "bx", "by"
           "batter_eccentric": ((), ("ax", "ay", "bx", "by", "avx", "avy", "bvx", "bvy")), "circ_step": (("x", "y"), ("dvp",))}
 CONCRETOS = tuple(range(10, 95, 5))
 ACOS = (250, 500, 600)
-FRENTE = tuple(k for k in caso.FRENTE if k != "not considered")   # ordem da lista Earth resistance
+FRENTE = tuple(caso.FRENTE)   # ordem da lista Earth resistance
 GEOST = ("from original ground", "from finished grade", "not considered")
 LEGENDAS = {"geometria": "geometria (Geometry)", "cargas": "cargas (Load)", "capacidade": "capacidade de carga (Bearing cap.)", "recalque": "recalque (Settlement)",
             "armadura": "armadura e punção (Dimensioning)"}
@@ -111,6 +111,21 @@ def agua(t, c):
             t.digitar(t.campos(ativos=False)[k], c[chave])
 
 
+def contato(t, c):
+    """Footing bottom: atrito e adesão da base informados (input parameters of contact base-soil)."""
+    ct = c["contato"]
+    if ct["tipo"] == "profile":
+        return
+    abre(t, "Footing bottom")
+    t.lista(t.ctrl("TEnvDropDown")[0], 1)
+    t.lista(t.ctrl("TEnvDropDown")[1], 0 if ct["tipo"] == "angle" else 1)
+    cs = t.campos()
+    if len(cs) != 2:
+        raise G.ErroGeo5(f"O quadro Footing bottom mostrou {len(cs)} campos e o programa esperava 2")
+    t.digitar(cs[0], ct["psi"] if ct["tipo"] == "angle" else ct["mu"])
+    t.digitar(cs[1], ct["a"])
+
+
 def cargas(t, c):
     abre(t, "Load - LC")
     t.botao("Add").click()
@@ -120,7 +135,10 @@ def cargas(t, c):
             raise G.ErroGeo5("A janela New load não abriu")
         cs = t.campos(w)
         t.texto(cs[0], q["nome"])
-        for cp, k in zip(cs[1:6], ("N", "Mx", "My", "Hx", "Hy")):
+        ks = ("N", "My", "Hx") if c["geometria"]["forma"] == "strip" else ("N", "Mx", "My", "Hx", "Hy")
+        if len(cs) != len(ks) + 1:
+            raise G.ErroGeo5(f"A janela New load mostrou {len(cs)} campos e o programa esperava {len(ks) + 1}")
+        for cp, k in zip(cs[1:], ks):
             t.digitar(cp, q[k])
         next(b for b in t.ctrl("TEnvRadioButton", w) if b.window_text() == q["tipo"]).click()
         time.sleep(0.3)
@@ -136,7 +154,7 @@ def cargas(t, c):
 
 
 def preencher(t, c, log=print):
-    for nome, f in (("Foundation", fundacao), ("Geometry", geometria), ("Material", material), ("GWT + subsoil", agua), ("Load", cargas)):
+    for nome, f in (("Foundation", fundacao), ("Geometry", geometria), ("Material", material), ("GWT + subsoil", agua), ("Footing bottom", contato), ("Load", cargas)):
         log(f"  quadro {nome}")
         f(t, c)
 
@@ -157,8 +175,7 @@ def dimensionamento(t, c):
 def capacidade(t, c):
     abre(t, "Bearing cap.")
     t.lista(t.ctrl("TEnvDropDown")[1], 0)                     # Shape of contact stress: rectangle
-    if c["frente"] in FRENTE:                                 # "not considered": fica o repouso e a comparação desconta a parcela
-        t.lista(t.ctrl("TEnvDropDown")[2], FRENTE.index(c["frente"]))
+    t.lista(t.ctrl("TEnvDropDown")[2], FRENTE.index(c["frente"]))
 
 
 def recalque(t, c):
@@ -184,8 +201,6 @@ def nao_levados(c):
         out.append("γc (a configuração Brasil usa 1,40)")
     if not tem_dimensionamento(c):
         out.append("armadura e punção (o GEO5 não dimensiona sapata circular)")
-    if c["contato"]["tipo"] != "profile":
-        out.append("atrito e adesão da base informados à parte (o GEO5 usa os do perfil)")
     return out
 
 
@@ -269,16 +284,18 @@ def ler_relatorio(txt):
         i = t.find(ini)
         j = t.find(fim, i + 1) if i >= 0 else -1
         return "" if i < 0 else t[i:j if j > 0 else None]
+    corrida = "strip footing" in t
+    peso = "Computed self weight of strip foundation" if corrida else "Computed weight of spread footing"
     vert, hor = parte("Vertical bearing capacity check", "Verification of load eccentricity"), parte("Horizontal bearing capacity check", "Bearing capacity of foundation")
     rec, dim = parte("Settlement and rotation of foundation - input", "Dimensioning No"), parte("Dimensioning No", "\x00")
     out = {"tipo": (re.search(r"Foundation type: ([^\n\t]+)", t) or [None, ""])[1].strip(), "volume": um("Spread footing volume"),
            "hz": um("Depth from original ground surface"), "d": um("Depth of footing bottom"), "t": um("Foundation thickness"),
-           "G": um("Computed weight of spread footing", obrig=True), "Z": um("Computed weight of overburden", obrig=True),
+           "G": um(peso, obrig=True), "Z": um("Computed weight of overburden", obrig=True),
            "sigma": um("Extreme contact stress", vert, True), "R": um("Design bearing capacity of found. soil", vert, True), "FS_v": um("Factor of safety", vert, True),
-           "e_rel": um("Max. overall eccentricity", obrig=True), "Spd": um("Design magnitude of earth resistance", hor), "Rh": um("Horizontal bearing capacity\t", hor),
+           "e_rel": um("Max. overall eccentricity") or um("Maximum eccentricity et") or 0.0, "Spd": um("Design magnitude of earth resistance", hor), "Rh": um("Horizontal bearing capacity\t", hor),
            "H": um("Extreme horizontal force", hor), "FS_h": um("Factor of safety", hor), "s": um("Foundation settlement", rec), "s_centro": um("Settlement of foundation center point", rec),
-           "zona": um("Depth of influence zone", rec), "rot_x": um("Rotation in direction of x", rec), "rot_y": um("Rotation in direction of y", rec)}
-    out["cargas"] = [{"nome": m[1].strip(), "tipo": m[2].lower(), **dict(zip(("N", "Mx", "My", "Hx", "Hy"), map(_f, m[3].split("\t"))))}
+           "zona": um("Depth of influence zone", rec), "rot_x": um("Rotation in direction of width", rec) if corrida else um("Rotation in direction of x", rec), "rot_y": um("Rotation in direction of y", rec), "rot_max": um("Max. rotation of foundation", rec)}
+    out["cargas"] = [{"nome": m[1].strip(), "tipo": m[2].lower(), **dict(zip(("N", "My", "Hx") if corrida else ("N", "Mx", "My", "Hx", "Hy"), map(_f, m[3].split("\t"))))}
                      for m in re.finditer(r"\n\d+\tYes\t+([^\t\n]+)\t(Design|Service)\t((?:-?[\d,]+\t){2,4}-?[\d,]+)", t)]
     out["flexao"] = {}
     for e in "xy":
@@ -303,10 +320,9 @@ def conferir_entrada(c, r):
     erros = [f"{k}: GEO5 {r[k]}, caso {c[k]}" for k in ("hz", "d") if r[k] is None or abs(r[k] - c[k]) > 0.0051]
     if len(r["cargas"]) != len(c["cargas"]):
         erros.append(f"o relatório tem {len(r['cargas'])} cargas e o caso tem {len(c['cargas'])}")
-    strip = c["geometria"]["forma"] == "strip"
     for a, b in zip(r["cargas"], c["cargas"]):
         ks = ("N", "Mx", "My", "Hx", "Hy")
-        if a["tipo"] != b["tipo"] or not strip and any(abs(a.get(k, 0) - b[k]) > 0.0051 for k in ks) or abs(a["N"] - b["N"]) > 0.0051:
+        if a["tipo"] != b["tipo"] or any(abs(a.get(k, 0) - b[k]) > 0.0051 for k in ks):
             erros.append(f"carga {b['nome']}")
     for e, f in r["flexao"].items():
         ar = c["armadura"]

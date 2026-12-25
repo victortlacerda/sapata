@@ -57,20 +57,15 @@ def na_base(c, m, q, pm):
     My = q["Mx"] + q["Hy"] * t + N * m["py"] + pm["My"]
     ex, ey = Mx / V, My / V
     rx, ry = abs(ex) / m["X"], 0.0 if m["strip"] else abs(ey) / m["Y"]
-    return {"nome": q["nome"], "tipo": q["tipo"], "carga": q, "V": V, "Mex": Mx, "Mey": My, "ex": ex, "ey": ey, "rx": rx, "ry": ry,
+    return {"nome": q["nome"], "tipo": q["tipo"], "carga": q, "V": V, "G": pm["G"], "Mex": Mx, "Mey": My, "ex": ex, "ey": ey, "rx": rx, "ry": ry,
             "rt": math.hypot(rx, ry), "H": math.hypot(q["Hx"], q["Hy"])}
 
 
 def efetiva(m, b):
-    """Área efetiva (Effective Area, forma retangular). No círculo, retângulo equivalente ao segmento duplo (Meyerhof)."""
+    """Área efetiva (Effective Area, forma retangular). O círculo vira o quadrado de mesma área, como no GEO5."""
     if m["circular"]:
-        R, e = m["X"] / 2, math.hypot(b["ex"], b["ey"])
-        if e >= R:
-            return 0.0, 0.0
-        A = 2 * (R * R * math.acos(e / R) - e * math.sqrt(R * R - e * e))
-        be, le = 2 * (R - e), 2 * R * math.sqrt(1 - (e / R) ** 2)
-        k = math.sqrt(A * le / be)
-        return A / k, k
+        a, e = math.sqrt(m["area"]), math.hypot(b["ex"], b["ey"])
+        return (a - 2 * e, a) if e < m["X"] / 2 else (0.0, 0.0)
     bx = m["X"] - 2 * abs(b["ex"])
     by = m["Y"] if m["strip"] else m["Y"] - 2 * abs(b["ey"])
     return bx, by
@@ -92,7 +87,7 @@ def _frente(c, m, q):
         v = w * (sm * kp + 2 * cm["c"] * math.sqrt(kp)) + (1 - w) * sm * k0
         s += v * (f["z1"] - f["z0"])
     H = math.hypot(q["Hx"], q["Hy"])
-    larg = (abs(q["Hx"]) * m["Y"] + abs(q["Hy"]) * m["X"]) / H       # largura projetada na direção de H
+    larg = m["Y"]                                                    # o GEO5 usa sempre a largura y da sapata
     return s * larg
 
 
@@ -102,13 +97,14 @@ def capacidade(c, m, b):
         return {"fora": True}
     q = b["carga"]
     A = bx * by
-    bef, lef = (bx, by) if m["strip"] or bx <= by else (by, bx)
+    ly = m["L"] if m["strip"] else by                               # a corrida entra com o comprimento informado
+    bef, lef = (bx, ly) if bx <= ly else (ly, bx)
     sob = [{"z0": f["z0"] - c["hz"], "z1": f["z1"] - c["hz"], "phi": f["camada"]["phi"], "c": f["camada"]["c"], "gama": f["gama"], "nome": f["nome"]}
            for f in faixas(c, c["hz"])]
-    hom = ruptura.homogeneo(sob, bef)
+    hom = ruptura.homogeneo(sob, m["X"] if m["strip"] else min(m["X"], m["Y"]))   # largura total: o GEO5 dá a mesma superfície para qualquer excentricidade
     topo = c["hz"] - c["d"]
     q0 = geostatica(c, c["hz"], topo)
-    cap = ruptura.capacidade(hom["phi"], hom["c"], hom["gama"], q0, c["d"], bef, lef, b["V"], b["H"], c["s2"], c["s1"], c["metodo"], m["strip"])
+    cap = ruptura.capacidade(hom["phi"], hom["c"], hom["gama"], q0, c["d"], bef, lef, b["V"], b["H"], c["s2"], c["s1"], c["metodo"])
     cap["hom"], cap["sigma"], cap["Aef"], cap["bx"], cap["by"] = hom, b["V"] / A, A, bx, by
     cap["FS"] = cap["R"] / cap["sigma"]
     solo, ct = camada(c["camadas"], c["hz"]), c["contato"]
@@ -137,16 +133,18 @@ def _pontos_z(c, zmax, B):
 
 def recalque(c, m, b):
     """Recalque no ponto representativo e rotação, para uma carga de serviço."""
-    mal = tensoes.malha(m["base"], 32) if not m["strip"] else tensoes.malha(S.ret(-m["X"] / 2, m["X"] / 2, -50.0, 50.0), 41)
-    esc = 100.0 if m["strip"] else 1.0
+    X, Y, D = m["X"], m["L"] if m["strip"] else m["Y"], m["X"]
+    if m["circular"]:                                              # quadrado de mesma área (como no GEO5)
+        X = Y = math.sqrt(m["area"])
+    mal = tensoes.malha(S.ret(-X / 2, X / 2, -Y / 2, Y / 2), 41 if m["strip"] else 32)
+    esc = m["L"] if m["strip"] else 1.0
     ct = tensoes.contato(mal, b["V"] * esc, b["Mex"] * esc, b["Mey"] * esc)
     if ct is None:
         return None
     topo = {"from original ground": 0.0, "from finished grade": c["hz"] - c["d"]}.get(c["geost"])
     s0 = geostatica(c, c["hz"], topo) if topo is not None else 0.0
     sig = np.maximum(ct["sig"] - s0, 0.0)
-    X, Y = m["X"], m["Y"]
-    lim = max(12 * max(X, Y if not m["strip"] else X), 10.0)
+    lim = max(12 * (X if m["strip"] else max(X, Y)), 10.0)
     sub = _pontos_z(c, lim, X if m["strip"] else min(X, Y))
     z = np.array([(a + e) / 2 for a, e, _ in sub])
     h = np.array([e - a for a, e, _ in sub])
@@ -172,9 +170,9 @@ def recalque(c, m, b):
     Em = float((Ed[:n] * h[:n]).sum() / h[:n].sum())
     Ecs = c["material"]["Ecs"] or ecs(c["material"]["fck"])
     t = m["t"]
-    kx, ky = Ecs * 1e3 * t ** 3 / (Em * X ** 3), math.inf if m["strip"] else Ecs * 1e3 * t ** 3 / (Em * Y ** 3)
+    kx, ky = (Ecs * 1e3 * t ** 3 / (Em * q ** 3) for q in ((D, D) if m["circular"] else (X, 1.0) if m["strip"] else (X, Y)))   # corrida: faixa de 1 m
     # ponto característico: 0,37 da dimensão a partir do eixo nas direções rígidas; centro nas flexíveis
-    px, py = 0.37 * X if kx > 1 else 0.0, 0.37 * Y if ky > 1 and not m["strip"] else 0.0
+    px, py = 0.37 * X if kx > 1 else 0.0, 0.37 * Y if ky > 1 else 0.0
     if px or py:
         ps = [em(sx, sy) for sx in ((px, -px) if px else (0.0,)) for sy in ((py, -py) if py else (0.0,))]
         s, zona = sum(p["s"] for p in ps) / len(ps), max(p["zona"] for p in ps)
@@ -184,7 +182,7 @@ def recalque(c, m, b):
     bx = [em(sx * X / 2, 0.0)["s"] for sx in (1, -1)]
     by = [0.0, 0.0] if m["strip"] else [em(0.0, sy * Y / 2)["s"] for sy in (1, -1)]
     return {"s": s, "s_centro": cen["s"], "zona": zona, "s0": s0, "Edef_med": Em / 1e3, "kx": kx, "ky": ky, "px": px, "py": py, "Ecs": Ecs,
-            "rot_x": (bx[0] - bx[1]) / X, "rot_y": (by[0] - by[1]) / Y, "bordas_x": bx, "bordas_y": by, "sig_max": ct["max"], "comprimida": ct["comprimida"],
+            "lx": D if m["circular"] else X, "ly": D if m["circular"] else Y, "rot_x": (bx[0] - bx[1]) / (D if m["circular"] else X), "rot_y": (by[0] - by[1]) / (D if m["circular"] else Y), "bordas_x": bx, "bordas_y": by, "sig_max": ct["max"], "comprimida": ct["comprimida"],
             "perfil": {"z": z[:len(z)].tolist(), "h": h.tolist(), "sz": perfil["sz"].tolist(), "sor": sor.tolist(), "lim": (frac * sor).tolist(),
                        "ds": perfil["ds"].tolist(), "n": perfil["n"], "nome": [cm["nome"] for *_, cm in sub], "Eoed": (Eo / 1e3).tolist()}}
 
@@ -195,56 +193,78 @@ def ecs(fck):
     return min(0.8 + 0.2 * fck / 80, 1.0) * eci
 
 
-def altura(m, x=None, y=None):
-    """Altura de concreto na seção vertical que passa por x (ou y): a do centro do pilar na face considerada."""
-    alt = 0.0
+def largura(m, eixo, u, s):
+    """Largura de concreto na altura s da seção vertical que corta a sapata em x = u (ou y = u)."""
     for bl in m["blocos"]:
-        for k in range(21):
-            f = S.entre(bl["a"], bl["b"], k / 20)
-            q = S.caixa(f)
-            if (x is not None and q[0] - 1e-9 <= x <= q[1] + 1e-9) or (y is not None and q[2] - 1e-9 <= y <= q[3] + 1e-9):
-                alt = max(alt, bl["h0"] + (bl["h1"] - bl["h0"]) * k / 20)
-    return alt
+        if bl["h0"] - 1e-9 <= s <= bl["h1"] + 1e-9:
+            f = S.entre(bl["a"], bl["b"], (s - bl["h0"]) / (bl["h1"] - bl["h0"]))
+            if f[0] == "ret":
+                q = (f[1], f[2], f[3], f[4]) if eixo == "x" else (f[3], f[4], f[1], f[2])
+                w = q[3] - q[2] if q[0] - 1e-9 <= u <= q[1] + 1e-9 else 0.0
+            else:
+                w = 2 * math.sqrt(max(f[3] ** 2 - (u - f[1 if eixo == "x" else 2]) ** 2, 0.0))
+            if w > 0:
+                return w
+    return 0.0
 
 
 def armar(c, m, b):
-    """Momento na seção S1 (0,15 do lado do pilar para dentro da face) pela tensão líquida (sem o peso da sapata e da terra), armadura e punção."""
-    q, mt, ar = b["carga"], c["material"], c["armadura"]
+    """Flexão e punção pela tensão de contato sem o peso próprio da sapata, como no GEO5: σ·(V − G)/V.
+
+    Seções: na face do pilar; com degrau ou chanfro, na borda dele com a altura t da base (a seção do GEO5) e também na face do
+    pilar com a altura total."""
+    mt, ar = c["material"], c["armadura"]
     mal = tensoes.malha(m["base"], 80)
-    N = q["N"]
-    ct = tensoes.contato(mal, N, -q["My"] + q["Hx"] * m["t"] + N * m["px"], q["Mx"] + q["Hy"] * m["t"] + N * m["py"])
+    ct = tensoes.contato(mal, b["V"], b["Mex"], b["Mey"])
     if ct is None:
         return None
-    dA, sg = mal["dx"] * mal["dy"], ct["sig"]
-    x0, x1, y0, y1 = S.caixa(m["pilar"])
-    ix, iy = 0.15 * (x1 - x0), 0.15 * (y1 - y0)                  # seção de referência S1
-    x0, x1, y0, y1 = x0 + ix, x1 - ix, y0 + iy, y1 - iy
-    f = {}
+    k = (b["V"] - b["G"]) / b["V"]
+    dA, sg, gf = mal["dx"] * mal["dy"], ct["sig"] * k, mt["gama_f"]
+    dois = m["t"] > m["tb"] + 1e-9
     dx, dy = ar["cob_x"] / 1000 + ar["phi_x"] / 2000, ar["cob_y"] / 1000 + ar["phi_y"] / 2000
-    for eixo, u, faces, phi, n, rec in (("x", mal["x"], (x0, x1), ar["phi_x"], ar["nx"], dx), ("y", mal["y"], (y0, y1), ar["phi_y"], ar["ny"], dy)):
-        if eixo == "y" and m["strip"]:
-            continue
+    con = (mt["fck"], mt["fyk"], mt["gama_c"], mt["gama_s"])
+
+    def momento(eixo, faces):
+        u = mal[eixo]
         esf = []
         for lado, xf in ((-1, faces[0]), (1, faces[1])):
             braco = np.maximum(lado * (u - xf), 0.0)
             esf.append((float((sg * braco * dA).sum()), float((sg * (braco > 0) * dA).sum()), xf))
-        M, Vc, xf = max(esf)
-        larg = m["Y"] if eixo == "x" else m["X"]
-        h = altura(m, **{eixo: xf})
-        d = h - rec
-        r = concreto.flexao(mt["gama_f"] * M, larg, d, h, mt["fck"], mt["fyk"], mt["gama_c"], mt["gama_s"])
+        return max(esf)
+    f = {}
+    for eixo, phi, n, rec in (("x", ar["phi_x"], ar["nx"], dx), ("y", ar["phi_y"], ar["ny"], dy)):
+        if eixo == "y" and m["strip"]:
+            continue
+        i = 0 if eixo == "x" else 2
         As = n * math.pi * (phi / 1000) ** 2 / 4
-        MRd = concreto.resistente(As, larg, d, mt["fck"], mt["fyk"], mt["gama_c"], mt["gama_s"])
-        r.update(M=M, V=Vc, As_adot=As, MRd=MRd, n=n, phi=phi, face=xf, ok=bool(r["ok"] and As >= r["As_nec"] - 1e-9), rho=As / (larg * d),
-                 esp=(larg - 2 * ar[f"cob_{eixo}"] / 1000 - phi / 1000) / (n - 1) if n > 1 else None)
+        # degrau circular: o GEO5 mede o braço até a face do pilar, mesmo com a altura só da base (a favor da segurança)
+        M, Vc, xf = momento(eixo, S.caixa(m["topo"] if dois and m["topo"][0] == "ret" else m["pilar"])[i:i + 2])
+        larg, h = largura(m, eixo, xf, 0.0), m["tb"]
+        d = h - rec
+        r = concreto.flexao(gf * M, larg, d, h, *con)
+        MRd = concreto.resistente(As, larg, d, *con)
+        r.update(M=M, V=Vc, As_adot=As, MRd=MRd, n=n, phi=phi, face=xf, rho=As / (larg * h), razao=gf * M / MRd if MRd > 0 else math.inf,
+                 xd_adot=concreto.linha_neutra(As, larg, *con) / d, esp=(larg - 2 * ar[f"cob_{eixo}"] / 1000 - phi / 1000) / (n - 1) if n > 1 else None, pilar=None)
+        r["ok"] = bool(r["ok"] and As >= r["As_nec"] - 1e-9 and r["xd_adot"] <= r["xd_lim"])
+        if dois:
+            M2, _, x2 = momento(eixo, S.caixa(m["pilar"])[i:i + 2])
+            ss = (np.arange(400) + 0.5) / 400 * m["t"]
+            q = concreto.secao(gf * M2, As, [largura(m, eixo, x2, m["t"] - v) for v in ss], ss, m["t"] - rec, *con)
+            q.update(M=M2, face=x2, h=m["t"], d=m["t"] - rec, Md=gf * M2)
+            r["pilar"], r["ok"], r["razao"] = q, bool(r["ok"] and q["ok"]), max(r["razao"], q["razao"])
+            r["As_nec"] = None if r["As_nec"] is None or q["As"] is None else max(r["As_nec"], q["As"])
         f[eixo] = r
-    out = {"flexao": f, "sig_liq": ct["max"], "puncao": None}
-    if not m["strip"]:
-        d = (f["x"]["d"] + f["y"]["d"]) / 2
-        gf = mt["gama_f"]
-        out["puncao"] = concreto.puncao(m, gf * N, gf * (q["Mx"]), gf * (q["My"]), d, math.sqrt(f["x"]["rho"] * f["y"]["rho"]), mt["fck"], mt["gama_c"])
-    out["ok"] = all(r["ok"] for r in f.values()) and (out["puncao"] is None or out["puncao"]["ok"])
-    return out
+    q, N = b["carga"], b["carga"]["N"]
+    rho = min(v["rho"] for v in f.values())
+    dm = (f["x"]["d"] + f["y"]["d"]) / 2 if "y" in f else f["x"]["d"]
+
+    def pun(pil, d, dentro, taxa):
+        return concreto.puncao(m, gf * N, gf * q["Mx"], gf * q["My"], d, taxa, mt["fck"], mt["gama_c"], pil, dentro)
+    p = pun(m["topo"] if dois else m["pilar"], dm, m["base"], rho)
+    p["pilar"] = pun(m["pilar"], dm + m["t"] - m["tb"], m["topo"], rho * m["tb"] / m["t"]) if dois else None
+    if p["pilar"]:
+        p["ok"], p["razao"] = p["ok"] and p["pilar"]["ok"], max(p["razao"], p["pilar"]["razao"])
+    return {"flexao": f, "sig_liq": ct["max"] * k, "fator": k, "puncao": p, "ok": all(r["ok"] for r in f.values()) and p["ok"]}
 
 
 def calcular(c):
@@ -267,13 +287,13 @@ def calcular(c):
     r["critica_h"] = min(proj, key=lambda b: b["cap"]["FS_h"])
     r["critica_e"] = max(B, key=lambda b: b["rt"])
     r["critica_s"] = max(serv, key=lambda b: b["rec"]["s"])
-    r["critica_c"] = max(proj, key=lambda b: max(f["Md"] / f["MRd"] for f in b["conc"]["flexao"].values()))
-    r["critica_p"] = max(proj, key=lambda b: (b["conc"]["puncao"] or {}).get("tsd0", 0.0))
+    r["critica_c"] = max(proj, key=lambda b: max(f["razao"] for f in b["conc"]["flexao"].values()))
+    r["critica_p"] = max(proj, key=lambda b: b["conc"]["puncao"]["razao"])
     rot = max(max(abs(b["rec"]["rot_x"]), abs(b["rec"]["rot_y"])) for b in serv)   # mm/m, o tan·1000 do GEO5
     r.update(FS_v=r["critica_v"]["cap"]["FS"], FS_h=r["critica_h"]["cap"]["FS_h"], e_rel=r["critica_e"]["rt"], s=r["critica_s"]["rec"]["s"], rot=rot)
     r["verificacoes"] = {"capacidade": r["FS_v"] >= c["FS_v"], "deslizamento": r["FS_h"] >= c["FS_h"], "excentricidade": r["e_rel"] <= c["e_adm"],
                          "flexao": all(f["ok"] for b in proj for f in b["conc"]["flexao"].values()),
-                         "puncao": all(b["conc"]["puncao"] is None or b["conc"]["puncao"]["ok"] for b in proj)}
+                         "puncao": all(b["conc"]["puncao"]["ok"] for b in proj)}
     if c["s_max"]:
         r["verificacoes"]["recalque"] = r["s"] <= c["s_max"]
     if c["rot_max"]:

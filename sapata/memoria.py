@@ -50,8 +50,8 @@ def _linhas(c, r):
     val = {"capacidade": ("FS = " + br(r["FS_v"]), "≥ " + br(c["FS_v"])), "deslizamento": ("FS = " + fs(r["FS_h"]), "≥ " + br(c["FS_h"])),
            "excentricidade": (br(r["e_rel"], 3), "≤ " + br(c["e_adm"], 3)), "recalque": (br(r["s"], 1) + " mm", "≤ " + br(c["s_max"] or 0, 1) + " mm"),
            "rotacao": (br(r["rot"]) + " mm/m", "≤ " + br(c["rot_max"] or 0) + " mm/m"),
-           "flexao": ("Md/MRd = " + br(max(f["Md"] / f["MRd"] for f in fx.values())), "≤ 1,00 e armadura mínima"),
-           "puncao": ("τSd/τRd = " + br(max(pu["tsd0"] / pu["trd2"], pu["critica"]["razao"] if pu["critica"] else 0)), "≤ 1,00") if pu else None}
+           "flexao": ("Md/MRd = " + br(max(f["razao"] for f in fx.values())), "≤ 1,00 e armadura mínima"),
+           "puncao": ("τSd/τRd = " + br(pu["razao"]), "≤ 1,00")}
     return [[VERIF[k], *val[k], ok(v[k])] for k in VERIF if k in v and val[k]]
 
 
@@ -131,7 +131,9 @@ def _capacidade(d, c, r, figs):
     d.h(1, "Capacidade de carga")
     d.h(2, "Área efetiva e tensão de contato")
     if m["circular"]:
-        d.p("Base circular: a área efetiva é o segmento duplo com centro na resultante, trocado por um retângulo de mesma área.")
+        lado = math.sqrt(m["area"])
+        d.p(f"Base circular: usa-se o quadrado de mesma área, de lado {br(lado, 3)} m, como no GEO5.")
+        d.eq(rf"b_{{ef}}={tx(lado, 3)}-2\cdot{tx(math.hypot(b['ex'], b['ey']), 3)}={tx(k['bx'], 3)}\ m\qquad l_{{ef}}={tx(k['by'], 3)}\ m")
     else:
         d.eq(rf"x_{{ef}}=x-2\,|e_x|={tx(m['X'])}-2\cdot{tx(abs(b['ex']), 3)}={tx(k['bx'], 3)}\ m")
         if not m["strip"]:
@@ -140,7 +142,7 @@ def _capacidade(d, c, r, figs):
     d.img(figs.get("base"), "Área efetiva (hachura) e ponto de aplicação da resultante V")
     d.h(2, "Solo equivalente")
     if h["partes"]:
-        d.p(f"A superfície de ruptura desce {br(h['ds'])} m abaixo do fundo e corta mais de uma camada ou o nível d'água.")
+        d.p(f"A superfície de ruptura desce {br(h['ds'])} m abaixo do fundo e corta mais de uma camada ou o nível d'água. Ela é traçada com a largura total da base, como no GEO5.")
         d.tab(["Trecho", "z abaixo do fundo (m)", "Comprimento (m)", "Área (m²)"],
               [[p["nome"], br(p["z0"]) + (" a " + br(p["z1"]) if p["z1"] < 1e8 else " em diante"), br(p["L"], 3), br(p["A"], 3)] for p in h["partes"]], titulo="Trechos da superfície de Prandtl")
     else:
@@ -150,7 +152,7 @@ def _capacidade(d, c, r, figs):
     d.eq(r"R=c\,N_c\,s_c\,d_c\,i_c\,b_c\,g_c+q_0\,N_q\,s_q\,d_q\,i_q\,b_q\,g_q+\gamma\,\frac{b}{2}\,N_\gamma\,s_\gamma\,d_\gamma\,i_\gamma\,b_\gamma\,g_\gamma")
     d.eq(rf"N_q=\tan^2\left(45^\circ+\frac{{\varphi}}{{2}}\right)e^{{\pi\tan\varphi}}={tx(k['Nq'])}\qquad N_c=\frac{{N_q-1}}{{\tan\varphi}}={tx(k['Nc'])}" if h["phi"] else r"N_q=1\qquad N_c=2+\pi")
     d.eq((r"N_\gamma=2\,(N_q+1)\tan\varphi" if c["metodo"] == "Vesic" else r"N_\gamma=1{,}5\,(N_q-1)\tan\varphi") + f"={tx(k['Ng'])}")
-    d.p(f"Largura efetiva b = {br(k['bef'], 3)} m, comprimento efetivo l = " + ("infinito" if m["strip"] else br(k["lef"], 3) + " m") + f" e sobrecarga no nível do fundo q0 = {br(k['q0'])} kPa.")
+    d.p(f"Largura efetiva b = {br(k['bef'], 3)} m, comprimento " + ("da sapata corrida" if m["strip"] else "efetivo") + f" l = {br(k['lef'], 3)} m e sobrecarga no nível do fundo q0 = {br(k['q0'])} kPa.")
     rot = (("s", "Forma (s)"), ("d", "Profundidade (d)"), ("i", "Carga inclinada (i)"), ("b", "Fundo inclinado (b)"), ("g", "Terreno inclinado (g)"))
     d.tab(["Fator", "Coesão (c)", "Sobrecarga (q)", "Peso (γ)"], [["Capacidade (N)", br(k["Nc"]), br(k["Nq"]), br(k["Ng"])]]
           + [[n, *(br(v, 3) for v in k[z])] for z, n in rot] + [["Parcela de R (kPa)", *(br(v) for v in k["termos"])]], titulo="Fatores da capacidade de carga")
@@ -181,8 +183,9 @@ def _recalque(d, c, r, figs):
     d.h(1, "Recalque e rotação")
     d.p(f"Caso de carga “{b['nome']}” (serviço). A tensão de contato é linear, sem tração, com máximo de {br(x['sig_max'])} kPa"
         + (f" e base {br(100 * x['comprimida'], 0)} % comprimida." if x["comprimida"] < 0.999 else ", e a base fica toda comprimida."))
-    d.p(f"Da tensão de contato desconta-se a geostática no fundo, σ0 = {br(x['s0'])} kPa. O restante se distribui no solo pela solução de Boussinesq.")
-    d.eq(rf"k=\frac{{E_{{cs}}}}{{E_{{def,m}}}}\left(\frac{{t}}{{l}}\right)^3:\qquad k_x={tx(x['kx'])}" + ("" if m["strip"] else rf"\qquad k_y={tx(x['ky'])}"))
+    d.p(f"Da tensão de contato desconta-se a geostática no fundo, σ0 = {br(x['s0'])} kPa. O restante se distribui no solo pela solução de Boussinesq."
+        + (f" A corrida entra com o comprimento de {br(m['L'])} m." if m["strip"] else " A base circular entra como o quadrado de mesma área." if m["circular"] else ""))
+    d.eq(rf"k=\frac{{E_{{cs}}}}{{E_{{def,m}}}}\left(\frac{{t}}{{l}}\right)^3:\qquad k_x={tx(x['kx'])}" + rf"\qquad k_y={tx(x['ky'])}")
     d.p(f"Ecs = {br(x['Ecs'], 0)} MPa e Edef médio de {br(x['Edef_med'], 1)} MPa. "
         + ("Com k > 1 a sapata é rígida, e o recalque é o do ponto característico, a 0,37 da dimensão a partir do centro: "
            f"({br(x['px'], 3)}; {br(x['py'], 3)}) m." if x["px"] or x["py"] else "Com k ≤ 1 a sapata é flexível, e o recalque é o do centro."))
@@ -208,17 +211,38 @@ def _recalque(d, c, r, figs):
     if "recalque" in r["verificacoes"]:
         d.p(f"Limite de {br(c['s_max'], 1)} mm: **{ok(r['verificacoes']['recalque'])}**.")
     d.p("Rotação, pela diferença dos recalques nos meios das bordas opostas:")
-    d.eq(rf"\theta_x=\frac{{{p_(x['bordas_x'][0])}-{p_(x['bordas_x'][1])}}}{{{tx(m['X'])}}}={tx(x['rot_x'], 3)}\ mm/m"
-         + ("" if m["strip"] else rf"\qquad \theta_y=\frac{{{p_(x['bordas_y'][0])}-{p_(x['bordas_y'][1])}}}{{{tx(m['Y'])}}}={tx(x['rot_y'], 3)}\ mm/m"))
+    d.eq(rf"\theta_x=\frac{{{p_(x['bordas_x'][0])}-{p_(x['bordas_x'][1])}}}{{{tx(x['lx'])}}}={tx(x['rot_x'], 3)}\ mm/m"
+         + ("" if m["strip"] else rf"\qquad \theta_y=\frac{{{p_(x['bordas_y'][0])}-{p_(x['bordas_y'][1])}}}{{{tx(x['ly'])}}}={tx(x['rot_y'], 3)}\ mm/m"))
     if "rotacao" in r["verificacoes"]:
         d.p(f"Limite de {br(c['rot_max'])} mm/m: **{ok(r['verificacoes']['rotacao'])}**.")
+
+
+def _contornos(d, p, m, onde):
+    txt = f"{onde[0].upper()}{onde[1:]}: u0 = {br(p['u0'])} m e d = {br(p['d'], 3)} m."
+    if p["M"] > 1e-9:
+        txt += (f" O momento resultante no pilar é MSd = {br(p['M'])} kN·m; com o contorno projetado na direção da excentricidade, K = {br(p['K'])} "
+                f"(NBR 6118, tabela 19.2) e Wp0 = {br(p['W0'], 3)} m².")
+    d.p(txt)
+    mom = (lambda w: rf"+\frac{{K\,M_{{Sd}}}}{{{w}\,d}}") if p["M"] > 1e-9 else (lambda w: "")
+    d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u_0\,d}}{mom('W_{p0}')}={tx(p['tsd0'])}\ kPa\qquad \tau_{{Rd2}}=0{{,}}27\left(1-\frac{{f_{{ck}}}}{{250}}\right)f_{{cd}}={tx(p['trd2'])}\ kPa")
+    s = p["critica"]
+    if s:
+        d.p(f"Entre os contornos de 0,5d a 2d, o crítico fica a a = {br(s['a'], 3)} m, com u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada. "
+            f"Taxa de armadura: a menor das duas direções, ρ = {br(100 * p['rho'], 3)} %.")
+        d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}{mom('W_p')}={tx(s['tsd'])}\ kPa")
+        d.eq(rf"\tau_{{Rd1}}=0{{,}}13\left(1+\sqrt{{\frac{{20}}{{d}}}}\right)(100\,\rho\,f_{{ck}})^{{1/3}}\,\frac{{2d}}{{a}}={tx(s['trd1'])}\ kPa")
+    else:
+        d.p("O contorno a 0,5d já sai da área disponível, e não há contorno externo a verificar.")
 
 
 def _concreto(d, c, r, figs):
     b, m, mt, ar = r["critica_c"], r["modelo"], c["material"], c["armadura"]
     k = b["conc"]
+    dois = m["t"] > m["tb"] + 1e-9
+    peca = ("no degrau" if len(set(map(str, (m["blocos"][-1]["a"], m["blocos"][-1]["b"])))) == 1 else "no chanfro") if dois else ""
+    onde = f"na borda {peca.replace('no ', 'do ')}, com a altura t da base, e também na face do pilar, com a altura total," if dois else "na face da parede" if m["strip"] else "na face do pilar"
     d.h(1, "Armadura longitudinal")
-    d.p(f"Caso de carga “{b['nome']}”. O momento é calculado na seção S1, que fica a 0,15 do lado do pilar para dentro da face, e vem da tensão de contato sem o peso da sapata e da terra, que se equilibram direto no solo. Tensão líquida máxima: {br(k['sig_liq'])} kPa.")
+    d.p(f"Caso de carga “{b['nome']}”. O momento é calculado {onde} e vem da tensão de contato sem o peso próprio da sapata, que se equilibra direto no solo (critério do GEO5): fator (V − G)/V = {br(k['fator'], 3)}. Tensão máxima: {br(k['sig_liq'])} kPa.")
     for e, f in k["flexao"].items():
         d.h(2, f"Barras paralelas a {e}")
         d.p(f"Seção de {br(f['b'])} m de largura, {br(f['h'])} m de altura e {br(f['d'], 3)} m de altura útil (cobrimento de {br(ar['cob_' + e], 0)} mm).")
@@ -229,24 +253,21 @@ def _concreto(d, c, r, figs):
         d.eq(rf"x=\frac{{d-\sqrt{{d^2-\frac{{M_d}}{{0{{,}}5\,b\,\alpha_c\,\eta_c\,f_{{cd}}}}}}}}{{\lambda}}={tx(f['x'], 4)}\ m\qquad \frac{{x}}{{d}}={tx(f['xd'], 3)}\leq{tx(f['xd_lim'])}")
         d.eq(rf"A_s=\frac{{\lambda\,\alpha_c\,\eta_c\,f_{{cd}}\,b\,x}}{{f_{{yd}}}}={tx(f['As'] * 1e4)}\ cm^2\qquad A_{{s,min}}={tx(f['As_min'] * 1e4)}\ cm^2")
         d.p(f"Adotado: {f['n']} barras de {br(f['phi'], 1)} mm, As = {br(f['As_adot'] * 1e4)} cm²" + (f", a cada {br(100 * f['esp'], 1)} cm" if f["esp"] else "")
-            + f". Momento resistente MRd = {br(f['MRd'])} kN·m: **{ok(f['ok'])}**.")
+            + f". Momento resistente MRd = {br(f['MRd'])} kN·m, com x/d = {br(f['xd_adot'], 3)}.")
+        if f["pilar"]:
+            q = f["pilar"]
+            d.p(f"Na face do pilar, com altura {br(q['h'])} m e d = {br(q['d'], 3)} m, a zona comprimida fica {peca}: Md = {br(q['Md'])} kN·m, As necessária = "
+                + (f"{br(q['As'] * 1e4)} cm²" if q["As"] is not None else "acima do possível") + f" e MRd = {br(q['MRd'])} kN·m, com x/d = {br(q['xd'], 3)}.")
+        d.p(f"Barras paralelas a {e}: **{ok(f['ok'])}**.")
     d.img(figs.get("armadura"), "Armadura inferior em planta")
-    d.h(1, "Punção")
+    d.h(1, "Cisalhamento junto à parede" if m["strip"] else "Punção")
     b = r["critica_p"]
     p = b["conc"]["puncao"]
-    if not p:
-        d.p("Na sapata corrida a parede é contínua e não há punção.")
-        return
-    d.p(f"Caso de carga “{b['nome']}”, altura útil média d = {br(p['d'], 3)} m. No contorno do pilar, u0 = {br(p['u0'])} m. O momento resultante no pilar é MSd = {br(p['M'])} kN·m; com o pilar projetado na direção da excentricidade, K = {br(p['K'])} (NBR 6118, tabela 19.2) e Wp0 = {br(p['W0'], 3)} m²:")
-    d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u_0\,d}}+\frac{{K\,M_{{Sd}}}}{{W_{{p0}}\,d}}={tx(p['tsd0'])}\ kPa\qquad \tau_{{Rd2}}=0{{,}}27\left(1-\frac{{f_{{ck}}}}{{250}}\right)f_{{cd}}={tx(p['trd2'])}\ kPa")
-    if p["critica"]:
-        s = p["critica"]
-        d.p(f"Fora do pilar, foram verificados contornos de 0,5d a 2d. O crítico fica a a = {br(s['a'], 3)} m da face, com perímetro u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada.")
-        d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}+\frac{{K\,M_{{Sd}}}}{{W_p\,d}}={tx(s['tsd'])}\ kPa")
-        d.eq(rf"\tau_{{Rd1}}=0{{,}}13\left(1+\sqrt{{\frac{{20}}{{d}}}}\right)(100\,\rho\,f_{{ck}})^{{1/3}}\,\frac{{2d}}{{a}}={tx(s['trd1'])}\ kPa")
-        d.img(figs.get("puncao"), "Contornos de punção (o crítico em vermelho)")
-    else:
-        d.p("O contorno a 0,5d do pilar já sai da base: a carga passa direto para o solo e não há contorno externo a verificar.")
+    d.p(f"Caso de carga “{b['nome']}”." + (" São duas linhas paralelas à parede, por metro de comprimento." if m["strip"] else ""))
+    _contornos(d, p, m, "na borda " + peca.replace("no ", "do ") + ", com a altura da base" if dois else "no contorno da parede" if m["strip"] else "no contorno do pilar")
+    d.img(figs.get("puncao"), "Contornos verificados (o crítico em vermelho)")
+    if p["pilar"]:
+        _contornos(d, p["pilar"], m, "no contorno do pilar, com a altura total")
     d.p(f"Resultado: **{ok(r['verificacoes']['puncao'])}**" + (", sem armadura de punção." if r["verificacoes"]["puncao"] else ". Aumente a espessura da sapata."))
 
 

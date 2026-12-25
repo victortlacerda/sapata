@@ -1,0 +1,217 @@
+﻿	
+	
+	
+	
+	
+	
+	
+	
+	
+Spread footing verification
+Input data
+Data :	21/12/2026
+Settings
+Brasil
+Materials and standards
+Concrete structures :	NBR 6118-2014
+Partial factor on concrete :	1,40
+Settlement
+Analysis method :	Analysis using oedometric modulus
+Restriction of influence zone :	by percentage of Sigma,Or
+Coeff. of restriction of influence zone :	10,0 [%]
+Spread Footing
+Verification methodology :	Safety factors (ASD)
+Analysis for drained conditions :	Standard approach
+Analysis of uplift  :	Standard
+Allowable eccentricity :	0,333
+Safety factors			
+Permanent design situation			
+Safety factor for vertical bearing capacity :	SFv =	3,00	[–]
+Safety factor for sliding resistance :	SFh =	1,50	[–]
+Basic soil parameters 
+No.	Name	Pattern	φef	cef	γ	γsu	δ
+			[°]	[kPa]	[kN/m3]	[kN/m3]	[°]
+1	Areia argilosa		28,00	8,00	18,00	10,00	0,00
+2	Areia compacta		34,00	0,00	19,00	11,00	0,00
+All soils are considered as cohesionless for at rest pressure analysis.
+Soil parameters
+Areia argilosa					
+Unit weight :	γ	=	18,00	kN/m3	
+Angle of internal friction :	φef	=	28,00	°	
+Cohesion of soil :	cef	=	8,00	kPa	
+Oedometric modulus :	Eoed	=	26,92	MPa	
+Saturated unit weight :	γsat	=	20,00	kN/m3	
+ 
+Areia compacta					
+Unit weight :	γ	=	19,00	kN/m3	
+Angle of internal friction :	φef	=	34,00	°	
+Cohesion of soil :	cef	=	0,00	kPa	
+Oedometric modulus :	Eoed	=	60,58	MPa	
+Saturated unit weight :	γsat	=	21,00	kN/m3	
+
+ 
+Foundation
+Foundation type: eccentric spread footing with steps
+Depth from original ground surface	hz	=	1,50	m
+Depth of footing bottom	d	=	1,50	m
+Thickness of top step	tv	=	0,50	m
+Foundation thickness	t	=	0,40	m
+Incl. of finished grade	s1	=	0,00	°
+Incl. of footing bottom	s2	=	0,00	°
+Overburden
+Type: input unit weight
+Unit weight of soil above foundation = 18,00 kN/m3
+Geometry of structure
+Foundation type: eccentric spread footing with steps
+Spread footing length	x	=	2,80	m
+Spread footing width	y	=	2,40	m
+Column shape	rectangle			
+Column width in the direction of x	cx	=	0,40	m
+Column width in the direction of y	cy	=	0,30	m
+Length of top step	avx	=	1,20	m
+Width of top step	avy	=	0,90	m
+Dist. of column axis from spr.footing edge in direct. of x = 1,20 m
+Dist. of column axis from spr.footing edge in direct. of y = 1,05 m
+Spread footing volume		=	3,23	m3
+Volume of excavation		=	10,08	m3
+Volume of fill		=	6,78	m3
+Material of structure
+Unit weight γ = 25,00 kN/m3
+Analysis of concrete structures carried out according to the standard NBR 6118-2014.
+
+Concrete: C25
+Cylinder compressive strength	fck	=	25,00	MPa
+Tensile strength	fct,m	=	2,56	MPa
+Elasticity modulus	Ecm	=	28000,00	MPa
+Longitudinal reinforcement: CA-50
+Yield strength	fyk	=	500,00	MPa
+Transverse reinforcement: CA-50
+Yield strength	fyk	=	500,00	MPa
+Geological profile and assigned soils
+No.	Thickness of layer	Depth	Assigned soil	Pattern
+	t [m]	z [m]		
+1	3,00	0,00 .. 3,00	Areia argilosa	
+2	-	3,00 .. ∞	Areia compacta	
+Load
+No.	Load		Name	Type	N	Mx	My	Hx	Hy
+	new	change			[kN]	[kNm]	[kNm]	[kN]	[kN]
+1	Yes		P1	Design	1100,00	-50,00	80,00	-30,00	20,00
+2	Yes		S1	Service	1100,00	-50,00	80,00	-30,00	20,00
+Ground water table
+The ground water table is at a depth of 4,00 m from the original terrain.
+Global settings
+Type of analysis : analysis for drained conditions
+Settings of the stage of construction
+Design situation : permanent
+Verification No. 1 
+Load case verification
+Name	ex	ey	σ	Rd	Utilization	Is satisfactory
+	[m]	[m]	[kPa]	[kPa]	[%]	
+P1	-0,25	-0,10	258,53	1362,67	56,92	Yes
+Analysis carried out with automatic selection of the most unfavourable load cases.
+Computed weight of spread footing	G	=	80,70	kN
+Computed weight of overburden	Z	=	122,04	kN
+Vertical bearing capacity check
+Shape of contact stress : rectangle
+Most unfavorable load case No. 1. (P1)
+
+Parameters of slip surface below foundation:
+Depth of slip surface	zsp	=	4,12	m
+Length of slip surface 	lsp	=	12,91	m
+ 
+Design bearing capacity of found. soil	Rd	=	1362,67	kPa
+Extreme contact stress	σ	=	258,53	kPa
+
+Factor of safety = 5,27 > 3,00 
+Bearing capacity in the vertical direction is SATISFACTORY
+Verification of load eccentricity
+Max. eccentricity in direction of base length	ex	=	0,090<0,333
+Max. eccentricity in direction of base width	ey	=	0,043<0,333
+Max. overall eccentricity	et	=	0,100<0,333
+Eccentricity of load is SATISFACTORY
+Horizontal bearing capacity check
+
+Most unfavorable load case No. 1. (P1)
+Earth resistance: at rest
+Design magnitude of earth resistance	Spd	=	11,92	kN
+Horizontal bearing capacity	Rdh	=	744,91	kN
+Extreme horizontal force	H	=	36,06	kN
+
+Factor of safety = 20,66 > 1,50 
+Bearing capacity in the horizontal direction is SATISFACTORY
+
+Bearing capacity of foundation is SATISFACTORY
+Verification No. 1 
+Settlement and rotation of foundation - input data
+Analysis carried out with automatic selection of the most unfavourable load cases.
+Analysis carried out with accounting for coefficient κ1 (influence of foundation depth).
+Stress at the footing bottom considered from the finished grade.
+Computed weight of spread footing	G	=	80,70	kN
+Computed weight of overburden	Z	=	122,04	kN
+Settlement of mid point of edge x - 1	=	6,4	mm		
+Settlement of mid point of edge x - 2	=	4,8	mm		
+Settlement of mid point of edge y - 1	=	7,2	mm		
+Settlement of mid point of edge y - 2	=	3,6	mm		
+Settlement of foundation center point	=	9,3	mm		
+Settlement of characteristic point	=	6,6	mm		
+(1-max.compressed edge; 2-min.compressed edge)
+Settlement and rotation of foundation - results
+
+Foundation stiffness:
+Computed weighted average modulus of deformation Edef = 20,00 MPa
+Foundation in the longitudinal direction is rigid (k=4,08)
+Foundation in the direction of width is rigid (k=6,48)
+Verification of load eccentricity
+Max. eccentricity in direction of base length	ex	=	0,090<0,333
+Max. eccentricity in direction of base width	ey	=	0,043<0,333
+Max. overall eccentricity	et	=	0,100<0,333
+Eccentricity of load is SATISFACTORY
+
+Overall settlement and rotation of foundation:
+Foundation settlement	=	6,6	mm
+Depth of influence zone	=	5,74	m
+Rotation in direction of x = 1,283 (tan*1000); (7,4E-02 °)
+Rotation in direction of y = 0,665 (tan*1000); (3,8E-02 °)
+
+Dimensioning No. 1 
+Analysis carried out with automatic selection of the most unfavourable load cases.
+Verification of longitudinal reinforcement of foundation in the direction of x
+20 prof. 16,0 mm, cover 40,0 mm
+Cross-section width	=	2,40	m
+Cross-section depth	=	0,40	m
+Reinforcement ratio	ρ	=	0,48	%	>	0,15	%	=	ρmin
+Position of neutral axis	x	=	0,06	m	<	0,09	m	=	xmax
+Ultimate moment	MRd	=	573,47	kNm	>	155,06	kNm	=	MSd
+Cross-section is SATISFACTORY.
+Verification of longitudinal reinforcement of foundation in the direction of y
+22 prof. 16,0 mm, cover 60,0 mm
+Cross-section width	=	2,80	m
+Cross-section depth	=	0,40	m
+Reinforcement ratio	ρ	=	0,48	%	>	0,15	%	=	ρmin
+Position of neutral axis	x	=	0,06	m	<	0,09	m	=	xmax
+Ultimate moment	MRd	=	594,99	kNm	>	150,53	kNm	=	MSd
+Cross-section is SATISFACTORY.
+Spread footing for punching shear failure check
+Column normal force = 1100,00 kN
+Maximum resistance at the column perimeter
+Force transferred into found. soil		=	176,79	kN
+Force transferred by shear strength of foundation		=	923,21	kN
+Considered column perimeter	u0	=	4,20	m
+Shear stress at the column perimeter	vEd,max	=	0,74	MPa
+Resistance at the column perimeter	τRd2	=	4,34	MPa
+Critical section without shear reinforcement
+Force transferred into found. soil		=	472,04	kN
+Force transferred by shear strength of foundation		=	627,96	kN
+Distance of section from the column		=	0,34	m
+Section perimeter	u	=	6,35	m
+Shear stress at section	τSd	=	0,33	MPa
+Shear resistance of section without shear reinforcement	τRd2	=	0,98	MPa
+VSd < VRd,c => Reinforcement is not required
+
+Spread footing for punching shear is SATISFACTORY
+	1
+[GEO5 - Spread Footing (32 bit) | version 5.2024.125.0 | Copyright © 2024 Fine spol. s r.o. All Rights Reserved | www.finesoftware.eu]
+	1
+[GEO5 - Spread Footing (32 bit) | version 5.2024.125.0 | Copyright © 2024 Fine spol. s r.o. All Rights Reserved | www.finesoftware.eu]
+	1
+[GEO5 - Spread Footing (32 bit) | version 5.2024.125.0 | Copyright © 2024 Fine spol. s r.o. All Rights Reserved | www.finesoftware.eu]
