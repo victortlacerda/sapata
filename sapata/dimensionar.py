@@ -71,8 +71,10 @@ def buscar(c, quantas=8, log=None):
         if any(k.get("fora") or k["FS"] < d["FS_v"] or k["FS_h"] < d["FS_h"] for k in cap):
             continue
         d = _barras(d)
-        r = d and calculo.calcular(d)
-        if r and r["ok"]:
+        if not d or not all(calculo.armar(d, m, b)["ok"] for b in B if b["tipo"] == "design"):
+            continue                                           # o recalque é a conta mais demorada: fica por último
+        r = calculo.calcular(d)
+        if r["ok"]:
             out.append({"geometria": g, "volume": vol, "FS_v": r["FS_v"], "FS_h": r["FS_h"], "e_rel": r["e_rel"], "s": r["s"], "nx": d["armadura"]["nx"], "ny": d["armadura"]["ny"]})
             if len(out) >= quantas:
                 break
