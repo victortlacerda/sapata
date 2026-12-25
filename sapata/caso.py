@@ -10,7 +10,8 @@ from . import formas
 GAMMA_W = 10.0
 SEM_AGUA = 1e3
 METODOS = ("Standard approach", "Vesic")
-FRENTE = ("not considered", "pressure at rest", "passive pressure", "reduced passive pressure")
+# Earth resistance (quadro Bearing cap. do GEO5): parcela do empuxo passivo; o resto é repouso
+FRENTE = {"passive": 1.0, "at rest": 0.0, "1/3 pass., 2/3 at rest": 1 / 3, "1/2 pass., 1/2 at rest": 0.5, "2/3 pass., 1/3 at rest": 2 / 3, "not considered": None}
 CONTATO = ("profile", "angle", "mu")
 GEOST = ("from original ground", "from finished grade", "not considered")
 CONCRETOS, ACOS = tuple(range(10, 95, 5)), (250, 500, 600)      # catálogo do GEO5 na NBR 6118
@@ -127,7 +128,7 @@ def normalizar(c):
     cr = c.get("criterios") or {}
     out.update(metodo=_opcao(cr, "metodo", "critérios", METODOS, "Standard approach"), FS_v=_num(cr, "FS_v", "critérios", positivo=True),
                FS_h=_num(cr, "FS_h", "critérios", positivo=True), e_adm=_num(cr, "e_adm", "critérios", positivo=True),
-               frente=_opcao(cr, "frente", "critérios", FRENTE, "not considered"), geost=_opcao(cr, "geost", "critérios", GEOST, "from finished grade"),
+               frente=_opcao(cr, "frente", "critérios", tuple(FRENTE), "not considered"), geost=_opcao(cr, "geost", "critérios", GEOST, "from finished grade"),
                zona=_opcao(cr, "zona", "critérios", ZONA, "percentage"), kappa1=bool(cr.get("kappa1", True)), kappa2=bool(cr.get("kappa2", True)))
     if out["zona"] == "percentage":
         out["pct"] = _num(cr, "pct", "critérios", positivo=True)

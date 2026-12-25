@@ -54,7 +54,7 @@ if __name__ == "__main__":
                     elif not i: g.colar_dados_novo()
                     P.preencher(t, c); P.abre(t, "Geometry"); f(g, n + "_geo")
                     P.abre(t, "Bearing cap.")
-                    if not i:
+                    if n[0] == "A":
                         for k in range(5):
                             t.lista(t.ctrl("TEnvDropDown")[2], k); f(g, f"frente{k}")
                         t.lista(t.ctrl("TEnvDropDown")[1], 1); f(g, "contato1"); t.lista(t.ctrl("TEnvDropDown")[1], 0)
@@ -62,13 +62,17 @@ if __name__ == "__main__":
                     P.abre(t, "Settlement"); f(g, n + "_rec"); lista(g.main, n + "_rec")
                     P.dimensionamento(t, c); f(g, n + "_dim")
                     g.exportar_relatorio(S / f"{n}_rel.txt"); print("ok", n, round(time.time() - t0), flush=True)
-                    if not i:
-                        P.abre(t, "Settings"); t.botao("Edit").click(); time.sleep(2.5); w = t.janela(6)
-                        if w: foto(w.handle, S / "ajustes.png"); lista(w, "ajustes"); w.type_keys("{ESC}")
-                        P.abre(t, "Footing bottom"); d = t.ctrl("TEnvDropDown")[0]; t.lista(d, 1); f(g, "contato_solo"); lista(g.main, "contato_solo"); t.lista(t.ctrl("TEnvDropDown")[0], 0)
                 except Exception as e:
                     print("ERRO", n, repr(e)[:400], flush=True); f(g, n + "_erro")
                     for _ in range(3):
                         w = t.janela(1)
                         if w: w.type_keys("{ESC}"); time.sleep(.6)
+            # por último, porque a janela Edit pode travar a sessão
+            P.abre(t, "Footing bottom"); t.lista(t.ctrl("TEnvDropDown")[0], 1); f(g, "contato_solo"); lista(g.main, "contato_solo"); t.lista(t.ctrl("TEnvDropDown")[0], 0)
+            import win32gui, win32process
+            P.abre(t, "Settings"); pid = win32process.GetWindowThreadProcessId(g.main.handle)[1]; t.botao("Edit").click(); time.sleep(5)
+            js = []; win32gui.EnumWindows(lambda h, _: js.append(h) if win32process.GetWindowThreadProcessId(h)[1] == pid and win32gui.IsWindowVisible(h) else None, None)
+            for h in js: print("janela", h, win32gui.GetClassName(h), repr(win32gui.GetWindowText(h)), win32gui.GetWindowRect(h), win32gui.IsWindowEnabled(h), flush=True)
+            for k, h in enumerate(h for h in js if h != g.main.handle and win32gui.GetClassName(h) != "TApplication"):
+                w = g.app.window(handle=h).wrapper_object(); foto(h, S / f"ajustes{k}.png"); lista(w, f"ajustes{k}"); w.type_keys("{ESC}"); time.sleep(1)
         finally: g.fechar()

@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 from . import concreto, formas, ruptura, solidos as S, tensoes
-from .caso import GAMMA_W, SEM_AGUA, camada
+from .caso import FRENTE, GAMMA_W, SEM_AGUA, camada
 
 
 def faixas(c, z0, z1=1e9):
@@ -88,8 +88,8 @@ def _frente(c, m, q):
         cm, ph = f["camada"], math.radians(f["camada"]["phi"])
         kp, k0 = math.tan(math.pi / 4 + ph / 2) ** 2, 1 - math.sin(ph)
         sm = (geostatica(c, f["z0"], topo) + geostatica(c, f["z1"], topo)) / 2
-        p = {"passive pressure": sm * kp + 2 * cm["c"] * math.sqrt(kp), "pressure at rest": sm * k0}
-        v = p.get(c["frente"], (p["passive pressure"] + 2 * p["pressure at rest"]) / 3)
+        w = FRENTE[c["frente"]]
+        v = w * (sm * kp + 2 * cm["c"] * math.sqrt(kp)) + (1 - w) * sm * k0
         s += v * (f["z1"] - f["z0"])
     H = math.hypot(q["Hx"], q["Hy"])
     larg = (abs(q["Hx"]) * m["Y"] + abs(q["Hy"]) * m["X"]) / H       # largura projetada na direção de H

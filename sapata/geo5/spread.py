@@ -7,9 +7,11 @@
 5. File > Print document em texto; o programa confere que o relatório tem os dados do caso."""
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
+from .. import caso
 from . import driver as G
 from . import trava
 from .perfil_xml import gerar_xml
@@ -25,7 +27,10 @@ CAMPOS = {"centric": (("x", "y"), ()), "eccentric": ((), ("ax", "ay", "bx", "by"
           "batter_eccentric": ((), ("ax", "ay", "bx", "by", "avx", "avy", "bvx", "bvy")), "circ_step": (("x", "y"), ("dvp",))}
 CONCRETOS = tuple(range(10, 95, 5))
 ACOS = (250, 500, 600)
-FRENTE = ("not considered", "at rest", "passive", "reduced")
+FRENTE = tuple(k for k in caso.FRENTE if k != "not considered")   # ordem da lista Earth resistance
+GEOST = ("from original ground", "from finished grade", "not considered")
+LEGENDAS = {"geometria": "geometria (Geometry)", "cargas": "cargas (Load)", "capacidade": "capacidade de carga (Bearing cap.)", "recalque": "recalque (Settlement)",
+            "armadura": "armadura e punção (Dimensioning)"}
 
 
 def perfil(c, destino):
@@ -140,3 +145,162 @@ def dimensionamento(t, c):
     cols = t.colunas(ativos=True)
     for cp, v, casas in [(cp, a[k], n) for col, e in zip(cols, "xy") for cp, k, n in zip(col, (f"n{e}", f"cob_{e}", f"phi_{e}"), (0, 1, 1))]:
         t.digitar(cp, v, casas)
+
+
+def capacidade(t, c):
+    abre(t, "Bearing cap.")
+    t.lista(t.ctrl("TEnvDropDown")[1], 0)                     # Shape of contact stress: rectangle
+    if c["frente"] in FRENTE:                                 # "not considered": fica o repouso e a comparação desconta a parcela
+        t.lista(t.ctrl("TEnvDropDown")[2], FRENTE.index(c["frente"]))
+
+
+def recalque(t, c):
+    abre(t, "Settlement")
+    t.lista(t.ctrl("TEnvDropDown")[1], GEOST.index(c["geost"]))
+    for ck in sorted((x for x in t.ctrl("TEnvCheckBox")), key=lambda x: x.rectangle().top):
+        from .tela import marcada
+        if marcada(ck) != c["kappa1"]:
+            ck.set_focus()
+            ck.type_keys("{SPACE}", set_foreground=False)
+            time.sleep(0.8)
+        break
+
+
+def nao_levados(c):
+    """O que o caso pede e o programa não ajusta na configuração Brasil do GEO5."""
+    out = []
+    if c["metodo"] != "Standard approach":
+        out.append(f"método {c['metodo']} (o GEO5 calcula com Standard approach)")
+    if c["zona"] != "percentage" or abs(c["pct"] - 10) > 1e-9:
+        out.append("restrição da zona de influência (a configuração Brasil usa 10 % de σor)")
+    if abs(c["material"]["gama_c"] - 1.4) > 1e-9:
+        out.append("γc (a configuração Brasil usa 1,40)")
+    if c["contato"]["tipo"] != "profile":
+        out.append("atrito e adesão da base informados à parte (o GEO5 usa os do perfil)")
+    return out
+
+
+def rodar(c, destino, pasta_exe=None, log=print):
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    xml = perfil(c, destino / "perfil_entrada.xml")
+    pasta = {"pasta": pasta_exe} if pasta_exe else {}
+    fotos = {}
+    with trava.usar(log):
+        sc = G.Geo5("sheeting_check", log=log, **pasta)
+        try:
+            sc.abrir()
+            sc.importar_xml(xml)
+            sc.copiar_dados()
+        finally:
+            sc.fechar()
+        g = G.Geo5("spread_footing", log=log, **pasta)
+
+        def foto(nome):
+            try:
+                from .foto import foto as tirar
+                arq = destino / f"geo5_{nome}.png"
+                im = tirar(g.main.handle)
+                im.crop((8, 8, im.width - 8, im.height - 8)).save(arq)
+                fotos[nome] = str(arq)
+            except Exception as e:  # noqa: BLE001
+                log(f"  (print {nome} não saiu: {e})")
+        try:
+            g.abrir()
+            g.colar_dados_novo()
+            log("Preenchendo o Spread Footing")
+            t = Tela(g, destino)
+            preencher(t, c, log)
+            foto("cargas")
+            abre(t, "Geometry")
+            foto("geometria")
+            log("Analisando: Bearing cap., Settlement e Dimensioning")
+            capacidade(t, c)
+            foto("capacidade")
+            recalque(t, c)
+            foto("recalque")
+            dimensionamento(t, c)
+            foto("armadura")
+            arq = g.exportar_relatorio(destino / "spread_footing_relatorio.txt")
+            try:
+                g.salvar_como(destino / "spread_footing.gpa")
+            except Exception as e:  # noqa: BLE001
+                log(f"  (projeto do Spread Footing não salvo: {e})")
+        except Exception:
+            foto("erro")
+            raise
+        finally:
+            g.fechar()
+    r = ler_relatorio(G.ler_relatorio(arq))
+    conferir_entrada(c, r)
+    r.update(fotos=fotos, legendas=LEGENDAS, relatorio=str(arq), nao_levados=nao_levados(c))
+    return r
+
+
+# ------------------------------------------------------------------ relatório
+def _f(x):
+    return float(x.strip().replace("\u2212", "-").replace(",", "."))
+
+
+NUM = r"(-?\d+(?:,\d+)?(?:E[+-]?\d+)?)"
+
+
+def ler_relatorio(txt):
+    """Valores do relatório em texto (colunas separadas por tabulação)."""
+    t = re.sub(r"[ \xa0]*\t[ \xa0\t]*", "\t", txt.replace("\r", ""))
+
+    def um(rotulo, trecho=t, obrig=False):
+        m = re.search(re.escape(rotulo) + r"[^\n=]*=\s*" + NUM, trecho)
+        if not m and obrig:
+            raise G.ErroGeo5(f"O relatório do GEO5 não trouxe: {rotulo}")
+        return _f(m[1]) if m else None
+
+    def parte(ini, fim):
+        i = t.find(ini)
+        j = t.find(fim, i + 1) if i >= 0 else -1
+        return "" if i < 0 else t[i:j if j > 0 else None]
+    vert, hor = parte("Vertical bearing capacity check", "Verification of load eccentricity"), parte("Horizontal bearing capacity check", "Bearing capacity of foundation")
+    rec, dim = parte("Settlement and rotation of foundation - input", "Dimensioning No"), parte("Dimensioning No", "\x00")
+    out = {"tipo": (re.search(r"Foundation type: ([^\n\t]+)", t) or [None, ""])[1].strip(), "volume": um("Spread footing volume"),
+           "hz": um("Depth from original ground surface"), "d": um("Depth of footing bottom"), "t": um("Foundation thickness"),
+           "G": um("Computed weight of spread footing", obrig=True), "Z": um("Computed weight of overburden", obrig=True),
+           "sigma": um("Extreme contact stress", vert, True), "R": um("Design bearing capacity of found. soil", vert, True), "FS_v": um("Factor of safety", vert, True),
+           "e_rel": um("Max. overall eccentricity", obrig=True), "Spd": um("Design magnitude of earth resistance", hor), "Rh": um("Horizontal bearing capacity\t", hor),
+           "H": um("Extreme horizontal force", hor), "FS_h": um("Factor of safety", hor), "s": um("Foundation settlement", rec), "s_centro": um("Settlement of foundation center point", rec),
+           "zona": um("Depth of influence zone", rec), "rot_x": um("Rotation in direction of x", rec), "rot_y": um("Rotation in direction of y", rec)}
+    out["cargas"] = [{"nome": m[1].strip(), "tipo": m[2].lower(), **dict(zip(("N", "Mx", "My", "Hx", "Hy"), map(_f, m[3].split("\t"))))}
+                     for m in re.finditer(r"\n\d+\tYes\t+([^\t\n]+)\t(Design|Service)\t((?:-?[\d,]+\t){2,4}-?[\d,]+)", t)]
+    out["flexao"] = {}
+    for e in "xy":
+        i = dim.find(f"in the direction of {e}")
+        if i >= 0:
+            s = dim[i:i + 700]
+            m = re.search(r"MRd\t=\t" + NUM + r"\tkNm\t[<>]\t" + NUM, s)
+            b = re.search(r"\n(\d+) prof\. " + NUM + r" mm, cover " + NUM, s)
+            if m:
+                out["flexao"][e] = {"MRd": _f(m[1]), "MSd": _f(m[2]), "n": int(b[1]) if b else None, "phi": _f(b[2]) if b else None, "cob": _f(b[3]) if b else None}
+    p = dim[dim.find("punching"):] if "punching" in dim else ""
+    if p:
+        c0, c1 = (p[:p.find("Critical section")], p[p.find("Critical section"):]) if "Critical section" in p else (p, "")
+        out["puncao"] = {"u0": um("Considered column perimeter", c0), "tsd0": um("Shear stress at the column perimeter", c0), "trd2": um("Resistance at the column perimeter", c0),
+                         "F": um("Force transferred by shear strength of foundation", c1), "a": um("Distance of section from the column", c1), "u": um("Section perimeter", c1),
+                         "tsd": um("Shear stress at section", c1), "trd1": um("Shear resistance of section", c1)}
+    return out
+
+
+def conferir_entrada(c, r):
+    """O GEO5 calculou mesmo o caso pedido?"""
+    erros = [f"{k}: GEO5 {r[k]}, caso {c[k]}" for k in ("hz", "d") if r[k] is None or abs(r[k] - c[k]) > 0.0051]
+    if len(r["cargas"]) != len(c["cargas"]):
+        erros.append(f"o relatório tem {len(r['cargas'])} cargas e o caso tem {len(c['cargas'])}")
+    strip = c["geometria"]["forma"] == "strip"
+    for a, b in zip(r["cargas"], c["cargas"]):
+        ks = ("N", "Mx", "My", "Hx", "Hy")
+        if a["tipo"] != b["tipo"] or not strip and any(abs(a.get(k, 0) - b[k]) > 0.0051 for k in ks) or abs(a["N"] - b["N"]) > 0.0051:
+            erros.append(f"carga {b['nome']}")
+    for e, f in r["flexao"].items():
+        ar = c["armadura"]
+        if f["n"] != ar[f"n{e}"] or abs(f["phi"] - ar[f"phi_{e}"]) > 0.051 or abs(f["cob"] - ar[f"cob_{e}"]) > 0.051:
+            erros.append(f"armadura em {e}")
+    if erros:
+        raise G.ErroGeo5("O GEO5 não ficou com os dados do caso: " + "; ".join(erros))
