@@ -67,7 +67,7 @@ for f in formas.FORMAS:
     r = calculo.calcular(caso.normalizar(c))
     perto(f"{f}: calcula", float(not r["fora"] and 0 < r["s"] < 100), 1, 0)
 # relatórios reais do GEO5 guardados em testes/geo5: o cálculo próprio tem de conferir em todas as linhas
-from sapata import conferir  # noqa: E402
+from sapata import conferir, memoria  # noqa: E402
 from sapata.geo5 import driver, spread  # noqa: E402
 for rel in sorted((Path(__file__).resolve().parent / "geo5").glob("*_rel.txt")):
     c = json.loads(rel.with_name(rel.name.replace("_rel.txt", ".json")).read_text(encoding="utf-8"))
@@ -75,6 +75,7 @@ for rel in sorted((Path(__file__).resolve().parent / "geo5").glob("*_rel.txt")):
     g["nao_levados"] = spread.nao_levados(c)
     spread.conferir_entrada(c, g)
     k = conferir.comparar(c, calculo.calcular(c), g)
+    memoria.documento(c, calculo.calcular(c), {}, None, k)              # o texto da memória tem de montar em todos os tipos
     perto(f"GEO5 {rel.stem[:-4]}: {len(k['linhas'])} valores {k['fora'] or ''}", len(k["fora"]), 0, 0)
 print("Tudo certo." if not ruim else f"{ruim} ERRO(S)")
 sys.exit(bool(ruim))

@@ -77,6 +77,15 @@ def geometria(t, c):
     bas, ext = CAMPOS[g["forma"]]
     bas = bas + (("cx",) if g["forma"] == "strip" else ("cx", "cy") if g["pilar"] == "ret" else ("c",))
     cols = t.colunas(ativos=False)
+    for _ in range(3):                                        # com o PC ocupado uma tecla se perde e sai outro tipo de sapata
+        fixas = 2 if g["forma"] in ("strip", "eccentric", "step_eccentric", "batter_eccentric") else 0
+        if len(cols[0]) >= len(bas) + fixas and (not ext or len(cols) > 1 and len(cols[1]) == len(ext)):
+            break
+        fundacao(t, c)
+        abre(t, "Geometry")
+        if g["forma"] != "strip":
+            t.lista(max(t.ctrl("TEnvDropDown"), key=lambda x: x.rectangle().left), 0 if g["pilar"] == "ret" else 1)
+        cols = t.colunas(ativos=False)
     if g["forma"] in ("strip", "eccentric", "step_eccentric", "batter_eccentric"):
         cols[0] = cols[0][2:]                                 # x e y totais: calculados pelo GEO5, não se digitam
     if len(cols[0]) < len(bas) or (ext and len(cols[1]) != len(ext)):
@@ -302,6 +311,7 @@ def ler_relatorio(txt):
         i = dim.find(f"in the direction of {e}")
         if i >= 0:
             s = dim[i:i + 700]
+            s = s[:min(k for k in (s.find("in the direction of", 5), s.find("punching"), len(s)) if k > 0)]   # sem MRd quando a taxa é menor que a mínima
             m = re.search(r"MRd\t=\t" + NUM + r"\tkNm\t[<>]\t" + NUM, s)
             b = re.search(r"\n(\d+) prof\. " + NUM + r" mm, cover " + NUM, s)
             if m:

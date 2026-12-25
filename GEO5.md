@@ -16,7 +16,7 @@ Load - LC, abre Bearing cap., Settlement e Dimensioning e salva o relatório em 
 - **Degrau e chanfro:** a seção fica na borda do degrau, com a altura só da base, e a punção usa essa borda como se fosse o pilar.
   No degrau circular o braço da flexão vai até a face do pilar. O programa verifica também a face do pilar com a altura total.
 - **Punção:** NBR 6118, com o momento resultante no pilar (sem H·t), K e Wp na direção da excentricidade, d médio e ρ = menor As/(b·h) das duas direções.
-  O contorno que passa da borda é cortado na base.
+  Quando o contorno passa da borda, esse lado some, os dois cantos dele ficam retos e as linhas vizinhas vão até a borda.
 - **γf:** o GEO5 usa a carga Design como digitada. O programa aplica o γf informado e compara os esforços sem ele.
 
 ## Uso do GEO5 por vários programas

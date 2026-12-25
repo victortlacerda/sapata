@@ -97,11 +97,27 @@ def _area_pol(P):
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1]))) / 2
 
 
+def _recortado(pil, a, lim):
+    """Contorno à distância a do pilar retangular dentro da base (lim), como no GEO5: o lado que passa da borda some, e os
+    dois cantos dele ficam retos, com as linhas vizinhas indo até a borda. Devolve os pontos e quais trechos resistem."""
+    x0, x1, y0, y1 = pil[1:]
+    fora = (x0 - a < lim[1] - 1e-9, x1 + a > lim[2] + 1e-9, y0 - a < lim[3] - 1e-9, y1 + a > lim[4] + 1e-9)
+    xs, ys = (max(x0 - a, lim[1]), min(x1 + a, lim[2])), (max(y0 - a, lim[3]), min(y1 + a, lim[4]))
+    P = []
+    for i, j, w0 in ((1, 1, 0), (0, 1, 1), (0, 0, 2), (1, 0, 3)):       # cantos em sentido anti-horário
+        if fora[i] or fora[2 + j]:
+            P.append((xs[i], ys[j]))
+        else:
+            P += [(pil[1 + i] + a * math.cos(w), pil[3 + j] + a * math.sin(w)) for w in np.linspace(w0, w0 + 1, 17) * math.pi / 2]
+    borda = lambda p, q: any(fora[k] and abs(p[k // 2] - (xs + ys)[k]) < 1e-9 and abs(q[k // 2] - (xs + ys)[k]) < 1e-9 for k in range(4))  # noqa: E731
+    return P, [not borda(p, q) for p, q in zip(P, P[1:] + P[:1])]
+
+
 def _W(P, cx, cy, ux, uy, livre=None):
     """Wp = ∫|e| dl ao longo do contorno P, com e medido na direção (ux, uy) da excentricidade."""
     w, livre = 0.0, livre or [True] * len(P)
-    for (xa, ya), (xb, yb), i, j in zip(P, P[1:] + P[:1], livre, livre[1:] + livre[:1]):
-        if not (i and j):
+    for (xa, ya), (xb, yb), i in zip(P, P[1:] + P[:1], livre):
+        if not i:
             continue
         a, b, dl = (xa - cx) * ux + (ya - cy) * uy, (xb - cx) * ux + (yb - cy) * uy, math.hypot(xb - xa, yb - ya)
         w += dl * (abs(a + b) / 2 if a * b >= 0 else (a * a + b * b) / (2 * abs(a - b)))
@@ -129,14 +145,18 @@ def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite):
             F, u = V * max(1 - (c1x + 2 * a) / A, 0.0), 2.0
             return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d), "Wp": 0.0,
                     "pts": [(x0 - a, y0), (x1 + a, y0), (x1 + a, y1), (x0 - a, y1)]}
-        P0 = contorno(pil, a)
-        P = P0 if limite[0] == "circ" else [(min(max(x, limite[1]), limite[2]), min(max(y, limite[3]), limite[4])) for x, y in P0]
-        livre = [p == q for p, q in zip(P, P0)]                    # o trecho que cai na borda da base não resiste
-        u = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q, i, j in zip(P, P[1:] + P[:1], livre, livre[1:] + livre[:1]) if i and j)
+        if pil[0] == "ret" and limite[0] == "ret":
+            P, livre = _recortado(pil, a, limite)
+        else:
+            P0 = contorno(pil, a)
+            P = P0 if limite[0] == "circ" else [(min(max(x, limite[1]), limite[2]), min(max(y, limite[3]), limite[4])) for x, y in P0]
+            pts = [p == q for p, q in zip(P, P0)]                  # o trecho que cai na borda da base não resiste
+            livre = [i and j for i, j in zip(pts, pts[1:] + pts[:1])]
+        u = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q, i in zip(P, P[1:] + P[:1], livre) if i)
         if u < 1e-6:
             return None
         F, W = V * (1 - _area_pol(P) / A), max(_W(P, cx, cy, ux, s * uy, livre) for s in (1, -1))
-        return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d) + K * M / (W * d), "Wp": W, "pts": P}
+        return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d) + K * M / (W * d), "Wp": W, "pts": P, "cortado": not all(livre)}
     s0 = tensao(0.0)
     secs = []
     for a in np.arange(0.5, 2.0001, 0.25) * d:

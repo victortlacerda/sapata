@@ -227,7 +227,8 @@ def _contornos(d, p, m, onde):
     d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u_0\,d}}{mom('W_{p0}')}={tx(p['tsd0'])}\ kPa\qquad \tau_{{Rd2}}=0{{,}}27\left(1-\frac{{f_{{ck}}}}{{250}}\right)f_{{cd}}={tx(p['trd2'])}\ kPa")
     s = p["critica"]
     if s:
-        d.p(f"Entre os contornos de 0,5d a 2d, o crítico fica a a = {br(s['a'], 3)} m, com u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada. "
+        d.p(f"Entre os contornos de 0,5d a 2d, o crítico fica a a = {br(s['a'], 3)} m, com u = {br(s['u'], 3)} m. A reação do solo dentro do contorno está descontada. " +
+            ("O contorno passa da borda da base: desse lado ele se interrompe, e as linhas vizinhas seguem retas até a borda. " if not m["strip"] and s.get("cortado") else "") +
             ("Taxa de armadura: " if m["strip"] else "Taxa de armadura: a menor das duas direções, ") + f"ρ = {br(100 * p['rho'], 3)} %.")
         d.eq(rf"\tau_{{Sd}}=\frac{{F_{{Sd}}}}{{u\,d}}{mom('W_p')}={tx(s['tsd'])}\ kPa")
         d.eq(rf"\tau_{{Rd1}}=0{{,}}13\left(1+\sqrt{{\frac{{20}}{{d}}}}\right)(100\,\rho\,f_{{ck}})^{{1/3}}\,\frac{{2d}}{{a}}={tx(s['trd1'])}\ kPa")
