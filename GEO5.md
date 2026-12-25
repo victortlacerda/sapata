@@ -1,0 +1,23 @@
+# Como o GEO5 Spread Footing calcula e como o programa o opera
+
+## Caminho
+Sheeting Check importa o XML (solos, camadas e configuração Brasil) e copia os dados; o Spread Footing cola em projeto novo. O
+nível d'água não vem na cópia. Depois o programa preenche Foundation, Geometry, Material, GWT + subsoil, Footing bottom e
+Load - LC, abre Bearing cap., Settlement e Dimensioning e salva o relatório em texto.
+
+## Regras observadas nos relatórios (GEO5 2024, configuração Brasil)
+- **Cargas:** aplicadas no topo da sapata. V·ex = −My + Hx·t + N·px; V·ey = Mx + Hy·t + N·py, com t = altura total. O sinal de ey sai trocado no relatório.
+- **Solo equivalente:** superfície de Prandtl com a largura **total** da base, não a efetiva; φ e c ponderados pelo comprimento, γ pela área.
+- **Sapata corrida:** entra na capacidade de carga e no recalque com o comprimento informado; κ1 da corrida.
+- **Base circular:** quadrado de mesma área, tanto na área efetiva (lado − 2e; lado) quanto no recalque. O GEO5 não dimensiona a armadura dela.
+- **Earth resistance:** pressão na altura t do bloco da base (sem o degrau) vezes a largura y da base.
+- **Recalque:** Boussinesq com a tensão de contato linear menos a geostática; ponto característico a 0,37 da dimensão.
+- **Momento na sapata:** seção na face do pilar. A tensão é a de contato vezes (V − G)/V: o peso da terra não é descontado.
+- **Degrau e chanfro:** a seção fica na borda do degrau, com a altura só da base, e a punção usa essa borda como se fosse o pilar.
+  No degrau circular o braço da flexão vai até a face do pilar. O programa verifica também a face do pilar com a altura total.
+- **Punção:** NBR 6118, com o momento resultante no pilar (sem H·t), K e Wp na direção da excentricidade, d médio e ρ = menor As/(b·h) das duas direções.
+  O contorno que passa da borda é cortado na base.
+- **γf:** o GEO5 usa a carga Design como digitada. O programa aplica o γf informado e compara os esforços sem ele.
+
+## Uso do GEO5 por vários programas
+`sapata/geo5/trava.py` cria `geo5_testes/GEO5_EM_USO.lock`; quem não consegue criar espera a vez.
