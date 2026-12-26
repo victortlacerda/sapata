@@ -174,7 +174,15 @@ A armadura calculada com a média vale para aquela faixa. O M22 num ponto sob o 
 ficar do lado mais alto. O momento da viga é dimensionado à parte, e o detalhe da ligação fica com o projetista. A direção de M11 foi conferida
 só com sapata sem rotação e viga em x. Se os nós lidos não tiverem a forma esperada, a média não sai e o app avisa.
 
-A média foi testada com PLAXIS simulado e com os valores nó a nó lidos no PLAXIS real (`testes_plaxis3d/dados/`, solo fictício).
+Confirmado no PLAXIS real em 26/12/2026, rodando pela tela do app (solo fictício). A malha saiu diferente da rodada anterior, e só a média ficou estável:
+
+| S1, refino 0,035 | Malha com 217 nós em P1 | Malha com 205 nós em P1 |
+|---|---|---|
+| M11, média em 1,00 m | 67,6 | 67,0 |
+| M22, média em 1,00 m | 142,6 | 143,6 |
+| M11 num ponto | 315,7 | 197,9 |
+
+Os valores da primeira malha estão em `testes_plaxis3d/dados/`.
 
 ### Leitura incompleta
 
