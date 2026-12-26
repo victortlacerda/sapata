@@ -119,6 +119,16 @@ real = der(muda(COR, lambda s: s[0]["corrida"].update(continua=False)))["dominio
 checar(perto(real["xmin"], -5.4), "corrida com comprimento real: pontas livres")
 recusa(muda(COR, lambda s: s[0].update(tipo="xis")), "desconhecido", "tipo desconhecido: recusa")
 
+# ---------------------------------------------------------------------- isolada com pilar
+ISO = json.loads((RAIZ / "exemplos" / "plaxis3d" / "isolada_pilar.json").read_text(encoding="utf-8"))
+si = der(ISO)["sapatas"][0]
+checar(si["tipo"] == "isolada" and si["carga_kN"] == 400 and perto(si["pilares"][0]["q"], 2 * 400 / .09) and perto(si["q_servico"], 100), "isolada com pilar: carga na área dele")
+checar(not any("sem a seção do pilar" in a for a in der(ISO)["avisos"]) and any("sem a seção do pilar" in a and "S2" in a and "S1" not in a.split("armadura de")[1] for a in der(DIV)["avisos"]), "avisa só as isoladas sem a seção do pilar")
+recusa(muda(ISO, lambda s: s[0].update(pilares=2 * s[0]["pilares"])), "um pilar só", "isolada com dois pilares: recusa")
+recusa(muda(ISO, lambda s: s[0]["pilares"][0].update(dx=.9)), "sai da base", "pilar da isolada fora da base: recusa")
+DIVP = muda(DIV, lambda s: s[1].update(pilares=[dict(nome="P1", dx=-.2, dy=0, a=.4, b=.4, carga_kN=1000)]))
+checar(perto(der(DIVP)["vigas"][0]["vao"], 4.8), "viga de equilíbrio vai até o pilar da isolada")
+
 # ---------------------------------------------------------------------- PLAXIS falso
 MOD = {"d": None, "malha": 2, "pico": False}          # malha = elementos por lado de pilar no Output falso
 
@@ -253,6 +263,9 @@ recusa(dict(fixo, modelo_sapatas={"refino_pilares": 1.5}), "0,03125", "refino no
 checar(perto(E.elemento_lido(25, .3, .3), .15) and perto(E.elemento_lido(9, .3, .3), .3), "tamanho de elemento pela contagem de nós")
 ml = ra["resumo"][0]["malha"]
 checar([a["nos"] for a in ml] == [25, 40] and all(a["ok"] for a in ml) and not any("malha grossa" in a for a in ra["avisos"]), f"conta os nós distintos em cada pilar {ml}")
+cod, ri, _, sets = roda(ISO)
+x = ri["resumo"][0]
+checar(cod == 0 and len(x["pilares"]) == 1 and x["pilares"][0]["recalque_mm"] is not None and x["malha"][0]["nome"] == "P1", "isolada com pilar: calcula, lê o recalque no pilar e a malha dele")
 MOD["malha"] = 1
 rg = roda(ASS)[1]
 checar([a["nos"] for a in rg["resumo"][0]["malha"]][0] == 9 and any("malha grossa" in a and "S1 P1 (9 nós" in a for a in rg["avisos"]), "9 nós no pilar, como na rodada real: avisa")
@@ -414,6 +427,32 @@ else:
         a1 = pg.evaluate("contrato().modelo_sapatas.refino_pilares")
         pg.evaluate("c => __app.carregarContrato(c)", DIV)
         checar(a1 == .25 and pg.evaluate("contrato().modelo_sapatas.refino_pilares") is None and pg.input_value("#sap_refino_pilares") == "", "refino nos pilares vai e volta no JSON; em branco é automático")
+        # pilar da isolada: abre, salva, edita, vale para várias e sai
+        for nome, c in (("isolada com pilar", ISO), ("divisa com pilar na interna", DIVP)):
+            pg.evaluate("c => __app.carregarContrato(c)", c)
+            checar(campos(pg.evaluate("contrato()")) == campos(c), f"{nome}: abrir e salvar o arquivo não muda os dados")
+        checar(perto(pg.evaluate("__app.redistribuicao(__app.S.elementos[0]).l"), 4.8), "na tela, a viga também vai até o pilar da isolada")
+        pg.evaluate("c => __app.carregarContrato(c)", dict(ISO, sapatas=[dict(ISO["sapatas"][0], nome=n, x=x, pilares=[]) for n, x in (("A", 0), ("B", 6))]))
+        pg.keyboard.press("Escape")
+        pg.keyboard.press("Control+a")
+        pg.fill("[data-c='iso.a']", "0,4")
+        pg.press("[data-c='iso.a']", "Tab")
+        pg.wait_for_timeout(80)
+        pg.fill("[data-c='iso.b']", "0,2")
+        pg.press("[data-c='iso.b']", "Tab")
+        pg.wait_for_timeout(80)
+        q = [s["pilares"][0] for s in pg.evaluate("contrato().sapatas")]
+        checar([(x["a"], x["b"], x["carga_kN"]) for x in q] == [(.4, .2, 400)] * 2, "seção do pilar vale para todas as isoladas selecionadas")
+        pg.fill("#tbody tr:nth-child(1) input[data-f=carga]", "500")
+        pg.press("#tbody tr:nth-child(1) input[data-f=carga]", "Tab")
+        pg.wait_for_timeout(80)
+        checar(pg.evaluate("contrato().sapatas[0].pilares[0].carga_kN") == 500, "carga mudada na tabela vai para o pilar")
+        pg.click("#tbody tr:nth-child(1) td:first-child")
+        if foto:
+            pg.wait_for_timeout(300)
+            pg.screenshot(path=foto + "_isolada.png")
+        pg.click("[data-a=semPilar]")
+        checar("pilares" not in pg.evaluate("contrato().sapatas[0]") and "não servem para a armadura" in pg.inner_text("#secSel"), "tirar o pilar: volta à carga na base toda")
         # nova de cada tipo pelo clique
         pg.evaluate("__app.S.elementos.length = 0; refreshAll()")
         for i, t in enumerate(("isolada", "divisa", "associada", "corrida")):

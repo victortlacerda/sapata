@@ -5,7 +5,7 @@ Convenções do CONTRATO.md: m, kN; z = 0 no terreno, negativo para baixo; (x, y
 locais; cz = z do plano da sapata (a base); L em x e W em y antes da rotação; cantos já rotacionados.
 
 Tipos (campo opcional "tipo" de cada sapata do contrato; sem ele, isolada):
-  isolada    carga distribuída por igual na base;
+  isolada    um pilar, com a carga na área dele; sem a seção do pilar, carga distribuída por igual na base;
   divisa     um pilar excêntrico e, em geral, uma viga de equilíbrio até outra sapata;
   associada  dois ou mais pilares;
   corrida    parede ao longo de L com carga em kN/m; continua = true modela só um trecho, com simetria nas pontas.
@@ -61,12 +61,13 @@ def _tipo(s, bruto):
         s["carga_kN"], s["B"] = s["corrida"]["carga_kN_m"] * s["L"], s["W"]
         s["pilares"] = [{"nome": "parede", "dx": 0.0, "dy": s["corrida"]["exc"], "a": s["L"], "b": s["corrida"]["parede"],
                          "carga_kN": s["carga_kN"]}]
-    elif tipo != "isolada":
+    else:
         for i, p in enumerate(bruto.get("pilares") or []):
             onde = f"{n}, pilar {i + 1}"
             s["pilares"].append(dict({k: _num(p, k, onde) for k in ("dx", "dy", "a", "b", "carga_kN")},
                                      nome=str(p.get("nome") or f"P{i + 1}")))
-        s["carga_kN"] = sum(p["carga_kN"] for p in s["pilares"])
+        if s["pilares"] or tipo != "isolada":
+            s["carga_kN"] = sum(p["carga_kN"] for p in s["pilares"])
         v = bruto.get("viga")
         if tipo == "divisa" and v and v.get("ate"):
             s["viga"] = {"ate": str(v["ate"]), "b": _num(v, "b", f"viga de {n}"), "h": _num(v, "h", f"viga de {n}"),
@@ -250,6 +251,8 @@ def conferir(caso, dom):
         n, pils = s["nome"], s.get("pilares") or []
         if s.get("tipo") == "divisa" and len(pils) != 1:
             P.append(f"{n}: a sapata de divisa precisa de um pilar")
+        if s.get("tipo", "isolada") == "isolada" and len(pils) > 1:
+            P.append(f"{n}: a sapata isolada tem um pilar só; com dois ou mais, use o tipo associada")
         if s.get("tipo") == "associada" and len(pils) < 2:
             P.append(f"{n}: a sapata associada precisa de dois ou mais pilares")
         for p in pils:
@@ -336,6 +339,9 @@ def avisos(caso, dom, vs=()):
     sem = [s["nome"] for s in sap if not s["carga_kN"]]
     if sem:
         A.append(f"sem carga, entram só com o peso próprio: {', '.join(sem[:10])}{'…' if len(sem) > 10 else ''}.")
+    sem = [s["nome"] for s in sap if s["carga_kN"] and not s.get("pilares")]
+    if sem:
+        A.append(f"sem a seção do pilar, a carga entra em toda a base: |M11| e |M22| não servem para a armadura de {', '.join(sem[:10])}{'…' if len(sem) > 10 else ''}.")
     t = trecho(caso)
     if t:
         A.append(f"sapata corrida contínua: o modelo tem só um trecho de {br(t[2] - t[1])} m, com simetria nas pontas. As cargas "
@@ -406,7 +412,7 @@ def derivados(caso):
         g = round(peso_liquido(s, cams, caso["nivel_agua"], m["gamma_concreto"]), 3)
         nome = mats.setdefault((s["d"], g), f"Sapata_{len(mats) + 1}")
         area, F = s["L"] * s["W"], s["carga_kN"] * m["fator_carga"]
-        # onde a carga entra: a base toda (isolada) ou a área de cada pilar ou parede
+        # onde a carga entra: a área de cada pilar ou parede ou, sem eles, a base toda
         onde = [dict(p, refino=refino_area(caso, dom, p), F=p["carga_kN"] * m["fator_carga"], q=p["carga_kN"] * m["fator_carga"] / (p["a"] * p["b"]))
                 for p in s.get("pilares") or []]
         sap.append(dict(s, area=area, F=F, q=F / area, q_servico=s["carga_kN"] / area, material=nome, pilares=onde))
