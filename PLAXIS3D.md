@@ -33,7 +33,7 @@ Escolha o tipo ao lado do botão **Sapata**, antes de lançar, ou depois, na tab
 
 | Tipo | O que informar | Como entra no PLAXIS |
 |---|---|---|
-| Isolada | carga na tabela | carga distribuída em toda a base |
+| Isolada | carga na tabela e, para ter momentos, a seção do pilar (vale para várias selecionadas de uma vez) | carga na área do pilar; sem a seção, em toda a base |
 | De divisa | lado da divisa, folga, pilar e, se houver, a viga de equilíbrio | carga só na área do pilar, na posição real |
 | Associada | dois ou mais pilares, cada um com posição, seção e carga. Dá para juntar isoladas já lançadas e centrar a base na resultante | carga na área de cada pilar |
 | Corrida | carga em kN/m, largura e desvio da parede. A parede corre ao longo de L | carga na faixa da parede. Com **sapata contínua**, o modelo termina nas pontas do trecho, que funcionam como planos de simetria |
@@ -127,8 +127,9 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
 - **Corrida: some 10 %.** Só há duas malhas, mas de 99 para 539 nós a mudança foi menor que 5 %, e para baixo.
 - **Divisa, S1: some 10 % às médias em faixa**, M11 67,6 e M22 142,6 kNm/m em 1,00 m. O valor num ponto do M11 não serve; o motivo está em
   "Ligação da viga com a placa".
-- **Isoladas, inclusive a S2 da divisa: não use para armadura.** A carga entra por igual na base toda, sem o pilar, e a flexão do pilar não
+- **Isoladas sem a seção do pilar, como a S2 da divisa: não use para armadura.** A carga entra por igual na base toda e a flexão do pilar não
   aparece: a S2 dá 17 kNm/m, e o balanço de 1,2 m com 174 kPa daria 125.
+- **Isolada com a seção do pilar** (`isolada_pilar.json`): a carga entra na área dele. Testada só com PLAXIS simulado; falta a rodada real.
 - **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
   malha ainda manda no resultado.
 

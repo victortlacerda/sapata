@@ -347,7 +347,7 @@ def resumo(info, curva, serv):
             rec = v.get("centro_mm")
         out.append({"sapata": s["nome"], "tipo": s.get("tipo", "isolada"), "carga_kN": s["carga_kN"], "tensao_kPa": s["q_servico"], "recalque_mm": rec,
                     "pilares": [{"nome": p["nome"], "recalque_mm": v.get(f"pilar{i}")} for i, p in enumerate(s.get("pilares") or [])]
-                    if s.get("tipo") in ("divisa", "associada") else [],
+                    if s.get("tipo") != "corrida" else [],
                     "giro_mm_m": math.hypot(v["gx"], v["gy"]) if "gx" in v else None,
                     "M11_kNm_m": v.get("M11"), "M22_kNm_m": v.get("M22"),
                     "M11_pico_kNm_m": v.get("M11_pico"), "M11_pico_x_m": v.get("M11_x"), "M11_pico_y_m": v.get("M11_y"),
@@ -359,7 +359,7 @@ def resumo(info, curva, serv):
 
 
 def distorcao(sapatas, res):
-    """Par de apoios com a maior distorção: diferença de recalque / distância. Apoio = pilar (divisa e associada) ou centro."""
+    """Par de apoios com a maior distorção: diferença de recalque / distância. Apoio = pilar ou, sem ele, o centro."""
     pts = []
     for s in sapatas:
         r = res.get(s["nome"]) or {}

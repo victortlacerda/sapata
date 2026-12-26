@@ -296,7 +296,7 @@ else:
         pg.click("#plxSim")
         pg.wait_for_selector("#gCurva", timeout=20000)
         checar(pg.locator("#res tbody tr").count() == 4 and pg.locator("#gMapa polygon").count() == 4 and "Obra_teste" in pg.inner_text("#res h2"), "resultados na tela")
-        checar("–" not in pg.inner_text("#res tbody") and pg.locator("#res .warns li").count() == 2, "tabela completa, sem aviso sobrando")
+        checar("–" not in pg.inner_text("#res tbody") and pg.locator("#res .warns li").count() == 3 and "sem a seção do pilar" in pg.inner_text("#res .warns"), "tabela completa, só com os avisos esperados")
         baixado = pg.evaluate("async () => (await fetch(document.querySelector('#res a[download]').href)).status")
         checar(baixado == 200, "arquivos de resultado abrem pelo app")
         pg.click("#gMapa polygon[data-s=S4]")
