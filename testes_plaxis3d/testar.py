@@ -87,14 +87,8 @@ def saida(self, entrada):
 
 def malha(self):
     self._cmd("gotomesh")
-    for n in [n for n in self.objs if n.startswith("Polygon_")]:
-        o = F.Obj(n + "_1", CoarsenessFactor=F.Valor(0.5))
-        o._p["echo"] = lambda o=o: f"{o}\n  CoarsenessFactor: {o.CoarsenessFactor}"
-        # um refino que não "pega" quando recusado, como já aconteceu no PLAXIS real
-        if "refino" in F.RECUSAR:
-            o._p["echo"] = lambda: "CoarsenessFactor: 0.5"
-        self.objs[n + "_1"] = o
-
+    # um refino que não "pega" quando recusado, como já aconteceu no PLAXIS real
+    F.modo_mesh(self, {}, (lambda: "CoarsenessFactor: 0.5") if "refino" in F.RECUSAR else None)
 
 
 F.Obj.echo = lambda self: self._p["echo"]() if "echo" in self._p else ", ".join(sorted(self._p))

@@ -3,6 +3,7 @@
 Os números do Output são inventados (curva hiperbólica e N decrescendo com a profundidade): só testa o fluxo,
 não valida grafias da API real. Para simular uma grafia recusada, ponha o nome em RECUSAR."""
 import math
+import re
 
 LOG = []
 RECUSAR = set()       # ex.: {"embeddedbeammat*"} recusa a forma de um comando só (tutorial) e força o caminho longo
@@ -60,6 +61,43 @@ class Colecao(list):
     def __init__(self, nome):
         super().__init__()
         self.Name = Valor(nome)
+
+
+class ListaProp:
+    """Propriedade de um grupo, como a PlxObjectPropertyList do plxscripting: não aceita atribuição."""
+
+
+class Grupo(Obj):
+    """Polygon_N no modo Mesh: grupo com os pedaços da superfície."""
+    def __init__(self, nome, pedacos):
+        super().__init__(nome, CoarsenessFactor=ListaProp())
+        self.__dict__["pedacos"] = pedacos
+
+    def __iter__(self):
+        return iter(self.pedacos)
+
+    def __setattr__(self, k, v):
+        raise AttributeError("'PlxObjectPropertyList' object has no attribute '__set__'")
+
+
+def modo_mesh(entrada, divide, eco=None):
+    """Troca cada Polygon_N por um grupo, como no PLAXIS real. `divide` = {área interna: superfície que ela corta}: o
+    pedaço comum tem um nome só, o da primeira superfície (Polygon_1_2), e Polygon_2_1 não existe."""
+    ped = {}
+
+    def novo(nome):
+        o = entrada.objs[nome] = Obj(nome, CoarsenessFactor=Valor(0.5))
+        o._p["echo"] = eco or (lambda: f"{nome}\n  CoarsenessFactor: {o.CoarsenessFactor}")
+        return o
+    for n in [n for n in entrada.objs if re.fullmatch(r"Polygon_\d+", n)]:
+        if n in divide:
+            o = novo(f"{divide[n]}_{len(ped[divide[n]]) + 1}")
+            ped[divide[n]].append(o)
+            ped[n] = [o]
+        else:
+            ped[n] = [novo(n + "_1")]
+    for n, os_ in ped.items():
+        entrada.objs[n] = Grupo(n, os_)
 
 
 class Input:
@@ -205,7 +243,8 @@ class Output:
         self.ResultTypes = Obj("ResultTypes", Soil=Tipos("Soil", ["Uz", "Ux", "Uy"]),
                                EmbeddedBeam=Tipos("EmbeddedBeam", ["X", "Y", "Z", "N", "Q12", "Q13", "M2", "M3", "Tskin"]))
         passos = [Obj(f"Step_{i}", Reached=Obj("Reached", SumMstage=Valor(i / 20))) for i in range(1, 21)]
-        self.Phases = [Phase("InitialPhase"), Phase("Estacas"), Phase("Carga")]
+        # no PLAXIS real, a Identification lida no Output traz o nome interno da fase entre colchetes
+        self.Phases = [Phase("Initial phase [InitialPhase]"), Phase("Sapatas [Phase_1]"), Phase("Carga [Phase_2]")]
         for f in self.Phases:
             f._p["Steps"] = Valor(passos)
         self.Nodes = []

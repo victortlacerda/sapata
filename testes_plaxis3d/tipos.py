@@ -16,6 +16,7 @@ import plxscripting.easy as F  # noqa: E402
 from sapata.plaxis3d import entrada as E, servidor as SV, viga as V  # noqa: E402
 import programa_plaxis3d as P  # noqa: E402
 from sapata.plaxis3d.base import api as API  # noqa: E402
+from sapata.plaxis3d.base.extrair import achar_fase  # noqa: E402
 
 # donos da porta falsos: o Input na 10000, o Output nas outras (a trava em si é testada em conexao.py)
 API.donos_da_porta = lambda p: ["C:\\Plaxis3DInput.exe" if p == 10000 else "C:\\Plaxis3DOutput.exe"]
@@ -151,11 +152,17 @@ def saida(self, ent):
 
 
 def malha(self):
+    """A área de cada pilar ou parede divide o pedaço com a superfície da sapata, na ordem em que o programa as cria."""
     self._cmd("gotomesh")
-    for n in [n for n in self.objs if n.startswith("Polygon_")]:
-        for k in (1, 2):                                    # superfície cortada em dois pedaços
-            o = self.objs[f"{n}_{k}"] = F.Obj(f"{n}_{k}", CoarsenessFactor=F.Valor(.5))
-            o._p["echo"] = lambda o=o: f"CoarsenessFactor: {o.CoarsenessFactor}"
+    divide, k = {}, 0
+    for s in MOD["d"]["sapatas"]:
+        k += 1
+        base = k
+        for p in s["pilares"]:
+            if p["F"] > 0:
+                k += 1
+                divide[f"Polygon_{k}"] = f"Polygon_{base}"
+    F.modo_mesh(self, divide)
 
 
 F.Obj.echo = lambda self: self._p["echo"]() if "echo" in self._p else ", ".join(sorted(self._p))
@@ -191,7 +198,13 @@ checar(all(perto(x, y) for x, y in zip(beam[1] + beam[2], (.15, 0, -1, 5.15, 0, 
 sup = [c[1:] for c in F.LOG if c[0] == "surface"]
 checar(len(sup) == 3 and {tuple(round(x, 6) for x in p[:2]) for p in sup[1]} == {(0, -.15), (.3, -.15), (.3, .15), (0, .15)}, "área do pilar de divisa encostada na divisa")
 checar(perto(sets["SurfaceLoad_1"]["sigz"], -3 * 600 / .09) and perto(sets["SurfaceLoad_2"]["sigz"], -3 * 1000 / 5.76), "cargas originais dos pilares, sem somar a redistribuição")
-checar(("Beam_1", "Phase_1") in ativos() and all(f"Polygon_{i}_{k}" in sets for i in (1, 2, 3) for k in (1, 2)), "viga entra na fase Sapatas; refino em todos os pedaços")
+checar(("Beam_1", "Phase_1") in ativos() and {k for k in sets if k.startswith("Polygon")} == {"Polygon_1_1", "Polygon_1_2", "Polygon_3_1"}, "viga entra na fase Sapatas; refino nos pedaços que existem no modo Mesh")
+lg = json.load(open(pasta / "modelo_info.json", encoding="utf-8"))["log_api"]
+checar("refino S1 P1: Polygon_2 = Polygon_1_2" in lg and not any("[ignorado]" in x for x in lg), "refino da área do pilar aceito e registrado com o nome do pedaço")
+lx = json.load(open(pasta / "extracao_log.json", encoding="utf-8"))
+checar(not any("[ignorado]" in x for x in lx), "fase Carga achada no Output com o nome interno")
+esf = (pasta / "sapatas_vigas_esforcos.csv").read_text(encoding="utf-8-sig").splitlines()
+checar(len(esf) == 22 and perto(rd["vigas"][0]["s_M_modelo_m"], 2.5) and perto(rd["vigas"][0]["s_V_modelo_m"], 0), "diagrama da viga em CSV, com a posição do maior M e do maior V")
 w = rd["vigas"][0]
 checar(perto(w["M_modelo"], 200) and perto(w["V_modelo"], 150) and perto(w["armadura"]["M_inf"], 10), "M e V da viga na carga de serviço, com tração em cima no maior momento")
 checar(perto(w["armadura"]["M"], max(200, v["M"])) and perto(w["armadura"]["V"], max(150, v["V"])), "armadura para o maior entre estática e PLAXIS")
@@ -200,6 +213,10 @@ checar(len(pr) == 1 and rd["resumo"][1]["pilares"] == [] and (pasta / "sapatas_v
 F.RECUSAR.add("beammat*")
 checar(roda(DIV)[1]["ok"], "beammat em um comando recusado: monta propriedade por propriedade")
 F.RECUSAR.clear()
+fs = [F.Phase(n) for n in ("Initial phase [InitialPhase]", "Carga [Phase_2]", "Recarga [Phase_3]")]
+lg = []
+checar(achar_fase(lg, fs, "Carga") is fs[1] and not lg and achar_fase(lg, fs[::2], "Carga") is fs[2] and lg[0].startswith("[ignorado]"),
+       "fase Carga achada mesmo sem ser a última; se faltar, usa a última e registra")
 cod, ra, _, sets = roda(ASS)
 checar(cod == 0 and [c[0] for c in F.LOG].count("surfload") == 2 and perto(sets["SurfaceLoad_2"]["sigz"], -3 * 700 / .15), "associada: uma carga por pilar")
 pr = ra["resumo"][0]["pilares"]

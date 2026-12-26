@@ -1,8 +1,8 @@
 # Sapatas no PLAXIS 3D · em desenvolvimento
 
 Monta todas as sapatas da locação num só modelo do PLAXIS 3D 2024.2, calcula e mostra os resultados.
-**No PLAXIS 3D real rodou só a sapata isolada** (`sapata_isolada.json`, versão 24.02.00.1144, em 25/12/2026). Os demais casos,
-inclusive divisa, associada e corrida, foram testados apenas com um `plxscripting` falso. É independente do programa do GEO5.
+**Os cinco exemplos já calcularam até o fim no PLAXIS 3D real** (24.02.00.1144, em 25 e 26/12/2026), com solo fictício. As
+correções feitas depois dessas rodadas só foram testadas com um `plxscripting` falso. É independente do programa do GEO5.
 
 ## Como usar
 
@@ -57,15 +57,15 @@ estar na mesma cota.
 
 | Parte | Como | Situação |
 |---|---|---|
-| Sapata | placa elástica na cota da base, com os 4 cantos já girados; E = Ecs da NBR 6118:2014, 8.2.8 (αE = 1,0) | uma sapata sem giro, na superfície: rodou no PLAXIS real; várias, giradas ou enterradas: não testado |
+| Sapata | placa elástica na cota da base, com os 4 cantos já girados; E = Ecs da NBR 6118:2014, 8.2.8 (αE = 1,0) | uma sapata sem giro, na superfície: rodou no PLAXIS real, inclusive várias, giradas e enterradas |
 | Peso próprio | γ da placa = concreto − solo que ocupa a mesma espessura | recomendação da Bentley |
 | Carga | distribuída na placa, vertical, `carga_kN` × fator ÷ área | validado com uma sapata |
 | Solo | camadas e modelo constitutivo por camada; o NA vem do borehole | Mohr-Coulomb com 1 camada validado |
 | Malha | preset + CoarsenessFactor nas sapatas, conferido no `echo` do servidor; se não pegar, avisa | validado com uma sapata |
 | Fases | Initial (K0) → Sapatas (peso próprio) → Carga (zera deslocamentos; passo máximo 1/n) | validado |
 | Curva | um ponto no centro de cada sapata, até 20 | validado com um ponto |
-| Pilares e paredes | superfície própria dentro da base, com a carga | não testado |
-| Viga de equilíbrio | `beam` com `beammat` elástico; M2, M3, Q12 e Q13 na carga de serviço | não testado |
+| Pilares e paredes | superfície própria dentro da base, com a carga | rodou no PLAXIS real; refino da malha nessas áreas ainda não |
+| Viga de equilíbrio | `beam` com `beammat` elástico; M2, M3, Q12 e Q13 na carga de serviço | rodou no PLAXIS real |
 | Placas | X, Y, Z, Uz, M11, M22 nos passos em volta da carga de serviço, com interpolação | rodou no PLAXIS real com uma sapata |
 
 Domínio automático: folga lateral = máx(3 × maior lado, 5 m); fundo = 4 × o maior lado abaixo da sapata mais funda.
@@ -82,7 +82,7 @@ Na corrida, o lado que conta é no máximo 1,5 × a largura; na contínua, não 
 - **Vigas de equilíbrio**: redistribuição, M e V por estática e pelo PLAXIS, e armadura.
 - O recalque da curva é comparado com o da placa; se não baterem, o app avisa que a curva pode estar na sapata errada.
 
-Arquivos: `sapatas_curva.csv/.png`, `sapatas_resumo.csv`, `sapatas_pilares.csv`, `sapatas_vigas.csv`, `modelo_info.json` (cada comando e a grafia que funcionou) e
+Arquivos: `sapatas_curva.csv/.png`, `sapatas_resumo.csv`, `sapatas_pilares.csv`, `sapatas_vigas.csv`, `sapatas_vigas_esforcos.csv` (V e M ao longo da viga), `modelo_info.json` (cada comando e a grafia que funcionou) e
 `extracao_log.json`.
 
 ## Limitações
@@ -92,14 +92,36 @@ lugar, como reaterro; sem interface entre sapata e solo; estacas de um arquivo m
 
 ## Rodadas no PLAXIS real
 
-| Caso | Situação |
-|---|---|
-| `sapata_isolada.json` | rodou em 25/12/2026: todas as fases com LogInfo 0; 9,85 mm a 400 kN e 27,8 mm a 800 kN, sem ruptura |
-| `quatro_sapatas.json`: enterradas, uma girada, duas camadas | falta |
-| `associada.json`, `divisa_viga.json`, `corrida_trecho.json`, nesta ordem | falta |
+Todas as fases terminaram com LogInfo 0 e chegaram à carga máxima pedida.
 
-Nessa rodada, `activate` da placa e da carga foi recusado com o objeto criado no modo Structures e aceito com o mesmo nome
-buscado de novo em `g_i` (opção 2 de `api.ativar`). As demais grafias passaram na primeira opção.
+| Caso | Carga de serviço | Recalque do centro em serviço |
+|---|---|---|
+| `sapata_isolada.json` | 400 kN | 9,85 mm |
+| `quatro_sapatas.json` | 350 a 600 kN cada | 7,4 a 10,6 mm |
+| `associada.json` | 1.300 kN | 17,4 mm |
+| `divisa_viga.json` | 600 kN na divisa e 1.000 kN na interna | 15,5 e 15,9 mm |
+| `corrida_trecho.json` | 180 kN/m | 20,1 mm |
+
+O que essas rodadas mostraram, já corrigido no código e **ainda sem nova rodada real**:
+
+- **Refino nos pilares e na parede.** O da base foi aceito, mas o das áreas internas foi recusado, porque `Polygon_2_1` não existe
+  no modo Mesh. O programa agora pergunta ao grupo `Polygon_2` quais são os pedaços dele. Na próxima rodada, confira em
+  `modelo_info.json` a linha `refino S1 P1: Polygon_2 = ...`.
+- **Fase Carga no Output.** O nome vem com sufixo (`Carga [Phase_2]`). A leitura dava certo por usar a última fase; agora ignora o sufixo.
+- **`activate`** da placa, da viga e das cargas só é aceito com o objeto buscado de novo em `g_i` (opção 2 de `api.ativar`).
+
+### Cortante da viga de equilíbrio
+
+Em `divisa_viga.json`, o PLAXIS deu M = 318 kNm e V = 205 kN; a estática dá 306 kNm e 464 kN. A diferença não indica erro:
+
+- A estática supõe que só a viga leva a carga do pilar até a sapata. No modelo, a placa da sapata trabalha junto, e ela é mais rígida:
+  2,4 × 0,6³/12 = 0,043 m⁴, contra 0,024 m⁴ da viga. Parte do cortante passa pela placa e não aparece na viga.
+- Fora da sapata a placa acaba, e a viga leva tudo sozinha. Por isso o momento, que é máximo perto dessa borda, quase coincide.
+- Uma conta independente (placa e viga em elementos finitos, solo como molas ou semiespaço elástico) deu V de 170 a 190 kN e M de
+  260 a 320 kNm. Com a placa mil vezes menos rígida, V na viga subiu para 314 kN.
+
+A armadura usa o maior valor de cada um, então os estribos continuam dimensionados para 464 kN. O ponto do maior V não ficou gravado nessa
+rodada; as próximas gravam o diagrama em `sapatas_vigas_esforcos.csv`.
 
 Os solos dos exemplos são inventados, só para teste. Se algo falhar, o motivo fica em `modelo_info.json` e `extracao_log.json`.
 

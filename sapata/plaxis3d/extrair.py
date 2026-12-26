@@ -2,9 +2,9 @@
 """Lê o Output depois do cálculo e grava CSV e gráfico.
 
   - curva carga × recalque no centro de cada sapata (leitura já validada em sapata/ com um ponto só);
-  - recalque, giro e momentos das placas na carga de serviço [não testado]: getresults de Plate (X, Y, Z, Uz, M11, M22)
+  - recalque, giro e momentos das placas na carga de serviço: getresults de Plate (X, Y, Z, Uz, M11, M22)
     nos dois passos em volta de ΣMstage = 1/fator, com interpolação;
-  - momento e cortante das vigas de equilíbrio na carga de serviço [não testado]: getresults de Beam (X, Y, Z, M2, M3,
+  - momento e cortante das vigas de equilíbrio na carga de serviço: getresults de Beam (X, Y, Z, M2, M3,
     Q12, Q13), comparados com a estática; a armadura sai para o maior dos dois;
   - cargas em que o recalque chega a 25 mm e a 10 % de B, e distorção entre sapatas.
 O recalque do centro lido nas placas confere o ponto de curva de cada sapata: se não baterem, sai um aviso.
@@ -139,8 +139,9 @@ class ExtratorSapatas(Extrator):
             m, q = (max(par, key=lambda n: max(abs(R[n][i]) for _, i in ks)) for par in (("M2", "M3"), ("Q12", "Q13")))
             sinal = 1 if max((R[m][i] for _, i in ks), key=abs) >= 0 else -1
             Ms = [sinal * R[m][i] for _, i in ks]
-            out[v["nome"]] = {"M": max(Ms), "M_inf": max(-min(Ms), 0.0), "V": max(abs(R[q][i]) for _, i in ks),
-                              "pontos": [[s, R[q][i], M] for (s, i), M in zip(ks, Ms)]}
+            pts = [[s, R[q][i], M] for (s, i), M in zip(ks, Ms)]
+            pm, pv = max(pts, key=lambda p: p[2]), max(pts, key=lambda p: abs(p[1]))
+            out[v["nome"]] = {"M": pm[2], "M_inf": max(-min(Ms), 0.0), "V": abs(pv[1]), "s_M": pm[0], "s_V": pv[0], "pontos": pts}
         return out
 
     def extrair(self, pasta):
@@ -177,7 +178,7 @@ class ExtratorSapatas(Extrator):
         self.dados = {"curva": curva, "resumo": res, "distorcao": par, "vigas": vigas, "fator": self.info["fator"],
                       "fator_atingido": None if ms is None else ms * self.info["fator"]}
         os.makedirs(pasta, exist_ok=True)
-        arqs = gravar(pasta, curva, res, vigas)
+        arqs = gravar(pasta, curva, res, vigas, {k: v["pontos"] for k, v in self.vigas.items()})
         with open(os.path.join(pasta, "extracao_log.json"), "w", encoding="utf-8") as fh:
             json.dump(self.log, fh, ensure_ascii=False, indent=1)
         return arqs
@@ -193,6 +194,7 @@ def resumo_vigas(info, lidas):
         out.append({"viga": v["nome"], "de": v["de"], "ate": v["ate"], "b": v["b"], "h": v["h"], "vao_m": v["vao"], "e_m": v["e"],
                     "P1_kN": v["P1"], "R1_kN": v["R1"], "alivio_kN": v["dP"], "P2_kN": v["P2"], "R2_kN": v["R2"],
                     "tensao1_kPa": v["R1"] / v["area1"], "M_estatica": v["M"], "V_estatica": v["V"], "M_modelo": r.get("M"), "V_modelo": r.get("V"),
+                    "s_M_modelo_m": r.get("s_M"), "s_V_modelo_m": r.get("s_V"),
                     "armadura": a, "armadura_txt": txt_armadura(a)})
     return out
 
@@ -238,7 +240,7 @@ def distorcao(sapatas, res):
     return pior
 
 
-def gravar(pasta, curva, res, vigas=()):
+def gravar(pasta, curva, res, vigas=(), esforcos=None):
     arqs = {}
 
     def tabela(nome, cab, linhas):
@@ -259,6 +261,9 @@ def gravar(pasta, curva, res, vigas=()):
     if vigas:
         cols = [k for k in vigas[0] if k not in ("viga", "de", "ate", "armadura", "armadura_txt")]
         tabela("sapatas_vigas.csv", ["viga"] + cols + ["armadura"], [[v["viga"]] + [_n(v[c], 2) for c in cols] + [v["armadura_txt"]] for v in vigas])
+    if esforcos:
+        tabela("sapatas_vigas_esforcos.csv", ["viga", "s_m", "V_kN", "M_kNm"],
+               [[n, _n(s, 3), _n(V, 2), _n(M, 2)] for n, pts in esforcos.items() for s, V, M in pts])
     return arqs
 
 

@@ -6,8 +6,9 @@
                   polígono, mesh, ponto de curva, fases, passo máximo, cálculo;
   [tutorial]    = log de comandos oficial da Bentley, Tutorial 2 do PLAXIS 3D ("Excavation in sand"): beammat com seção
                   "User-defined" (Gamma, A, I2, I3, E), beam e setmaterial de Line_N.Beam;
-  [não testado] = várias sapatas no mesmo modelo, sapata girada ou enterrada, várias camadas, vários pontos de curva,
-                  carga na área do pilar ou da parede (superfície dentro da superfície da sapata) e viga de equilíbrio.
+  [rodou]       = no PLAXIS 3D 24.02 real, em 26/12/2026: várias sapatas, girada, enterrada, camadas, vários pontos de
+                  curva, carga na área do pilar ou da parede e viga de equilíbrio;
+  [não testado] = no PLAXIS real, o refino da malha na área do pilar ou da parede (ver _refinar).
 O solo (modelos constitutivos), o log dos comandos e a leitura das fases vêm de base/modelo.py.
 """
 from __future__ import annotations
@@ -42,24 +43,31 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
         return pm
 
     def _refinar(self, poly, nome, valor):
-        """No modo Mesh o refino fica em Polygon_N_1, não em Polygon_N (visto no PLAXIS real, ver sapata/).
-        Só vale se o echo do servidor devolver o valor pedido."""
+        """Refina os pedaços da superfície no modo Mesh. Ali Polygon_N vira um grupo com os pedaços em que ela foi cortada:
+        a sapata tem Polygon_1_1, mas a área do pilar não tem Polygon_2_1, porque divide o pedaço com a sapata (visto no
+        PLAXIS real). Por isso os nomes vêm do grupo. Só vale se o echo do servidor devolver o valor pedido."""
         g, n = self.g_i, nome_de(poly)
 
-        def aplicar(alvo):
-            obj = getattr(g, alvo)
-            obj.CoarsenessFactor = valor
-            lidos = re.findall(r"CoarsenessFactor[^0-9\n]*([0-9.]+(?:[eE][-+]?\d+)?)", str(getattr(g, alvo).echo()))
-            if not lidos or any(abs(float(x) - valor) > 1e-9 for x in lidos):
-                raise RuntimeError(f"{alvo}: refino não confirmado (lido {lidos})")
-            # pilares e vigas cortam a superfície em pedaços: Polygon_N_1, Polygon_N_2...
-            for k in range(2, 40):
-                try:
-                    getattr(g, f"{n}_{k}").CoarsenessFactor = valor
-                except Exception:  # noqa: BLE001
-                    break
-            return True
-        return opcional(self.log, f"refino {nome}", lambda: aplicar(n + "_1"), lambda: aplicar(n))
+        def folhas(obj, nivel=0):
+            try:
+                itens = list(obj) if nivel < 3 else []
+            except TypeError:                       # objeto simples: não é grupo
+                itens = []
+            return [f for it in itens for f in folhas(it, nivel + 1)] or [obj]
+
+        def aplicar(alvos):
+            nomes = []
+            for obj in alvos():
+                obj.CoarsenessFactor = valor
+                alvo = nome_de(obj)
+                lidos = re.findall(r"CoarsenessFactor[^0-9\n]*([0-9.]+(?:[eE][-+]?\d+)?)", str(obj.echo()))
+                if not lidos or any(abs(float(x) - valor) > 1e-9 for x in lidos):
+                    raise RuntimeError(f"{alvo}: refino não confirmado (lido {lidos})")
+                nomes.append(alvo)
+            self.log.append(f"refino {nome}: {n} = {', '.join(nomes)}")
+            return nomes
+        return opcional(self.log, f"refino {nome}", lambda: aplicar(lambda: folhas(getattr(g, n))),
+                        lambda: aplicar(lambda: [getattr(g, n + "_1")]))
 
     def _carga(self, nome, poly, q):
         c = lista(tentar(self.log, f"surfload {nome}", lambda: self.g_i.surfload(poly)))[0]
@@ -144,8 +152,10 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
             if sem:
                 self.avisos.append(f"o refino da malha não foi confirmado em {', '.join(sem[:8])}{'…' if len(sem) > 8 else ''}: "
                                    "a capacidade de carga pode sair superestimada. Confira o CoarsenessFactor no modo Mesh.")
-            for nome, p in internas:
-                self._refinar(p, nome, m["refino"])
+            sem = [nome for nome, p in internas if not self._refinar(p, nome, m["refino"])]
+            if sem:
+                self.avisos.append(f"o refino da malha não foi confirmado na área de carga de {', '.join(sem[:8])}"
+                                   f"{'…' if len(sem) > 8 else ''}: os momentos perto do pilar ou da parede podem sair imprecisos.")
         tentar(log, "mesh", lambda: g.mesh(der["fator_malha"]), lambda: g.mesh("Coarseness", der["fator_malha"]))
 
         pontos = [{"alvo": s["nome"], "x": s["x"], "y": s["y"], "z": s["cz"]} for s in der["sapatas"][:MAX_CURVAS]]
