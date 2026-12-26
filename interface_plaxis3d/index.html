@@ -352,7 +352,7 @@ S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
         <label class="chk" style="margin-top:8px"><input type="checkbox" id="plxMontar"> só montar o modelo, sem calcular</label>
         <button class="btn pri full" id="plxRodar" style="margin-top:8px">Rodar no PLAXIS 3D</button>
         <div class="box" id="plxConfirma" style="margin-top:8px" hidden>
-          <p style="font-size:12.5px;line-height:1.45">O projeto aberto no PLAXIS 3D vai ser <b>fechado</b> para criar o novo. Salve antes o que precisar.</p>
+          <p style="font-size:12.5px;line-height:1.45">O projeto aberto no PLAXIS 3D da <b>porta <span id="plxQual">10000</span></b> vai ser <b>fechado</b> para criar o novo. Salve antes o que precisar.</p>
           <div class="row" style="margin-top:8px"><button class="btn pri" id="plxSim">Já salvei, rodar</button><button class="btn" id="plxNao">Cancelar</button></div>
         </div>
         <p class="note" id="plxMsg" role="status"></p>
@@ -1876,7 +1876,7 @@ if (LOCAL) {
   const falha = e => plxMsg(e.message, true);
   $("plxAbrir").onclick = () => { plxMsg("Abrindo o PLAXIS 3D…"); pedir("/api/abrir_plaxis", { ...dadosPlx(), exe: $("plxExe").value.trim() }).then(() => plxMsg("PLAXIS 3D abrindo com o servidor ligado. Espere a janela carregar antes de rodar."), falha); };
   $("plxConferir").onclick = () => { plxMsg("Conferindo…"); pedir("/api/conferir", { contrato: contrato() }).then(d => { resAtual = null; plxMsg(""); abrirRes(cabRes("Conferência do caso") + `<pre style="max-height:none">${esc(d.resumo)}</pre>`); }, falha); };
-  $("plxRodar").onclick = () => { plxMsg("Conferindo…"); pedir("/api/conferir", { contrato: contrato() }).then(() => { plxMsg(""); $("plxConfirma").hidden = false; $("plxSim").focus(); }, falha); };
+  $("plxRodar").onclick = () => { plxMsg("Conferindo…"); pedir("/api/conferir", { contrato: contrato() }).then(() => { plxMsg(""); $("plxQual").textContent = dadosPlx().porta; $("plxConfirma").hidden = false; $("plxSim").focus(); }, falha); };
   $("plxNao").onclick = () => { $("plxConfirma").hidden = true; };
   $("plxSim").onclick = () => { $("plxConfirma").hidden = true; pedir("/api/rodar", { ...dadosPlx(), contrato: contrato(), so_montar: $("plxMontar").checked }).then(() => { $("plxSenha").value = ""; acompanhar(); }, falha); };
   $("plxCasos").onchange = e => { const id = e.target.value; if (id && !acompanhando) pedir("/api/caso?id=" + encodeURIComponent(id)).then(mostrarResultado, falha); };

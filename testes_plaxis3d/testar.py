@@ -293,6 +293,7 @@ else:
         pg.click("[data-fechar]")
         pg.click("#plxRodar")
         pg.wait_for_selector("#plxConfirma:visible")
+        checar("porta 10000" in pg.inner_text("#plxConfirma"), "confirmação diz em que porta vai rodar")
         pg.click("#plxSim")
         pg.wait_for_selector("#gCurva", timeout=20000)
         checar(pg.locator("#res tbody tr").count() == 4 and pg.locator("#gMapa polygon").count() == 4 and "Obra_teste" in pg.inner_text("#res h2"), "resultados na tela")
