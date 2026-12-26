@@ -1,0 +1,138 @@
+{
+ "nome": "Sapata associada, exemplo",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "associada",
+  "ax": 0.6,
+  "l": 2.6,
+  "bx": 1.1,
+  "y": 2.2,
+  "cx1": 0.3,
+  "cy1": 0.4,
+  "cx2": 0.4,
+  "cy2": 0.4,
+  "t": 0.7
+ },
+ "fundacao": {
+  "hz": 1.5,
+  "d": 1.5,
+  "s1": 0,
+  "s2": 0,
+  "gama_reaterro": 18
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "espessura": 3,
+   "gamma": 18,
+   "gamma_sat": 20,
+   "phi": 28,
+   "c": 8,
+   "Edef": 20,
+   "nu": 0.3
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19,
+   "gamma_sat": 21,
+   "phi": 34,
+   "c": 0,
+   "Edef": 45,
+   "nu": 0.3
+  }
+ ],
+ "agua": {
+  "na": 4
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N1": 700,
+   "Mx1": 15,
+   "My1": -20,
+   "Hx1": 12,
+   "Hy1": 0,
+   "N2": 1000,
+   "Mx2": 20,
+   "My2": -25,
+   "Hx2": 15,
+   "Hy2": 0
+  },
+  {
+   "nome": "Carga 2",
+   "tipo": "design",
+   "N1": 750,
+   "Mx1": 0,
+   "My1": 30,
+   "Hx1": -15,
+   "Hy1": 10,
+   "N2": 900,
+   "Mx2": 0,
+   "My2": 30,
+   "Hx2": -15,
+   "Hy2": 10
+  },
+  {
+   "nome": "Carga 1 serviço",
+   "tipo": "service",
+   "N1": 700,
+   "Mx1": 15,
+   "My1": -20,
+   "Hx1": 12,
+   "Hy1": 0,
+   "N2": 1000,
+   "Mx2": 20,
+   "My2": -25,
+   "Hx2": 15,
+   "Hy2": 0
+  }
+ ],
+ "criterios": {
+  "metodo": "Standard approach",
+  "FS_v": 3,
+  "FS_h": 1.5,
+  "e_adm": 0.333,
+  "frente": "not considered",
+  "geost": "from finished grade",
+  "zona": "percentage",
+  "pct": 10,
+  "kappa1": true,
+  "s_max": 25
+ },
+ "material": {
+  "gama_conc": 25,
+  "fck": 25,
+  "fyk": 500,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4
+ },
+ "armadura": {
+  "ni": 12,
+  "phi_i": 16,
+  "ns": 12,
+  "phi_s": 16,
+  "faixa": 0.5,
+  "phi_t": 12.5,
+  "s_f": 11,
+  "s_t": 11,
+  "phi_e": 10,
+  "ramos": 6,
+  "s_e": 20,
+  "cob": 45,
+  "dmax": 19
+ },
+ "otimizador": {
+  "ax_min": 0.4,
+  "ax_max": 0.8,
+  "ax_passo": 0.2,
+  "bx_min": 0.6,
+  "bx_max": 1.6,
+  "bx_passo": 0.2,
+  "y_min": 1.8,
+  "y_max": 2.6,
+  "y_passo": 0.2
+ }
+}

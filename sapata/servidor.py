@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from . import calculo, caso as C, dimensionar, fluxo, formas
+from . import calculo, caso as C, conjunto as K, dimensionar, fluxo, formas
 
 RAIZ = Path(__file__).resolve().parent.parent
 INTERFACE = RAIZ / "interface"
@@ -46,16 +46,39 @@ def catalogo():
         if "tv" not in f["alt"]:
             g.pop("tv")
         fs.append({"id": k, "nome": f["nome"], "geo5": f["geo5"], "campos": f["campos"], "alt": f["alt"], "strip": k == "strip", "padrao": padrao, "modelo": modelo(g)})
+    for k, f in K.FORMAS.items():
+        g, a = K.padroes(k)
+        m = K.montar({"forma": k, **g})
+        fs.append({"id": k, "nome": f["nome"], "geo5": "o Spread Footing confere só o solo", "conj": True, "strip": False, "campos": f["campos"] + ("cx1", "cy1", "cx2", "cy2"), "alt": f["alt"],
+                   "padrao": g, "arm_padrao": a, "armadura": K.por_extenso(k, K.ARMADURA[k]), "rotulos": K.por_extenso(k, K.ROTULOS), "viga": f["viga"], "modelo": K.desenho(m)})
     return {"formas": fs, "rotulos": formas.ROTULOS}
 
 
 def croqui(caso):
-    c = C.normalizar(caso)
-    return {**modelo(c["geometria"]), **{k: c[k] for k in ("hz", "d", "s1", "s2", "na", "nip")},
+    conj = K.eh(caso)
+    c = K.normalizar(caso) if conj else C.normalizar(caso)
+    return {**(K.desenho(K.montar(c["geometria"])) if conj else modelo(c["geometria"])), **{k: c[k] for k in ("hz", "d", "s1", "s2", "na", "nip")},
             "camadas": [{k: cm[k] for k in ("nome", "z_topo", "z_base")} for cm in c["camadas"]]}
 
 
+def resumo_conjunto(caso):
+    c = K.normalizar(caso)
+    r = K.calcular(c)
+    if r["fora"]:
+        return {"ok": False, "fora": True, "avisos": r["avisos"]}
+    m = r["modelo"]
+    dia = []
+    for e in r["esforcos"]:
+        i = sorted({int(round(k * (len(e["x"]) - 1) / 240)) for k in range(241)} | {int(e["V"].argmin()), int(e["V"].argmax()), int(e["M"].argmin()), int(e["M"].argmax())})
+        dia.append({"nome": e["nome"], **{k: [round(float(v), 4) for v in e[k][i]] for k in ("x", "V", "M")}})
+    return {"ok": r["ok"], "fora": False, "avisos": r["avisos"], "linhas": r["linhas"], "volume": r["volume"], "tabela": K.tabela_armadura(m, r), "diagramas": dia,
+            "peca": K.FORMAS[m["forma"]]["viga"] or "sapata, na direção x",
+            "sapatas": [{"nome": e["nome"], "sigma": e["r"]["critica_v"]["cap"]["sigma"], "R": e["r"]["critica_v"]["cap"]["R"], "zona": e["r"]["critica_s"]["rec"]["zona"]} for e in r["eq"]]}
+
+
 def resumo(caso):
+    if K.eh(caso):
+        return resumo_conjunto(caso)
     c = C.normalizar(caso)
     r = calculo.calcular(c)
     if r["fora"]:
@@ -135,9 +158,14 @@ class Tratador(BaseHTTPRequestHandler):
             if u == "/api/calcular":
                 return self._json(resumo(d["caso"]))
             if u == "/api/otimizar":
-                return self._json(dimensionar.buscar(C.normalizar(d["caso"])))
+                return self._json(K.buscar(K.normalizar(d["caso"])) if K.eh(d["caso"]) else dimensionar.buscar(C.normalizar(d["caso"])))
+            if u == "/api/armar":
+                n = K.armar(K.normalizar(d["caso"]))
+                if n is None:
+                    raise C.ErroCaso("A seção de concreto não resiste com nenhuma armadura: aumente a altura ou a largura.")
+                return self._json({"armadura": n["armadura"]})
             if u == "/api/executar":
-                C.normalizar(d["caso"])
+                (K if K.eh(d["caso"]) else C).normalizar(d["caso"])
                 with TRAVA:
                     if ESTADO["rodando"]:
                         return self._json({"erro": "Já há um cálculo rodando"}, 409)

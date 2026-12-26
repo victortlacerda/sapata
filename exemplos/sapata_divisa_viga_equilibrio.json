@@ -1,0 +1,154 @@
+{
+ "nome": "Sapata de divisa com viga de equilíbrio, exemplo",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "divisa",
+  "ax": 0.025,
+  "x1": 1.4,
+  "y1": 2.6,
+  "l": 4.5,
+  "x2": 2.4,
+  "y2": 2.4,
+  "cx1": 0.3,
+  "cy1": 0.3,
+  "cx2": 0.4,
+  "cy2": 0.4,
+  "t1": 0.6,
+  "t2": 0.6,
+  "bv": 0.45,
+  "hv": 0.9
+ },
+ "fundacao": {
+  "hz": 1.5,
+  "d": 1.5,
+  "s1": 0,
+  "s2": 0,
+  "gama_reaterro": 18
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "espessura": 3,
+   "gamma": 18,
+   "gamma_sat": 20,
+   "phi": 28,
+   "c": 8,
+   "Edef": 20,
+   "nu": 0.3
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19,
+   "gamma_sat": 21,
+   "phi": 34,
+   "c": 0,
+   "Edef": 45,
+   "nu": 0.3
+  }
+ ],
+ "agua": {
+  "na": 4
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N1": 600,
+   "Mx1": 10,
+   "My1": -15,
+   "Hx1": 10,
+   "Hy1": 0,
+   "N2": 950,
+   "Mx2": 20,
+   "My2": -20,
+   "Hx2": 15,
+   "Hy2": 0
+  },
+  {
+   "nome": "Carga 2",
+   "tipo": "design",
+   "N1": 560,
+   "Mx1": 0,
+   "My1": 20,
+   "Hx1": -10,
+   "Hy1": 8,
+   "N2": 900,
+   "Mx2": 0,
+   "My2": 25,
+   "Hx2": -15,
+   "Hy2": 12
+  },
+  {
+   "nome": "Carga 1 serviço",
+   "tipo": "service",
+   "N1": 600,
+   "Mx1": 10,
+   "My1": -15,
+   "Hx1": 10,
+   "Hy1": 0,
+   "N2": 950,
+   "Mx2": 20,
+   "My2": -20,
+   "Hx2": 15,
+   "Hy2": 0
+  }
+ ],
+ "criterios": {
+  "metodo": "Standard approach",
+  "FS_v": 3,
+  "FS_h": 1.5,
+  "e_adm": 0.333,
+  "frente": "not considered",
+  "geost": "from finished grade",
+  "zona": "percentage",
+  "pct": 10,
+  "kappa1": true,
+  "s_max": 25,
+  "alivio": 50
+ },
+ "material": {
+  "gama_conc": 25,
+  "fck": 25,
+  "fyk": 500,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4
+ },
+ "armadura": {
+  "nvs": 4,
+  "phi_vs": 20,
+  "nvi": 4,
+  "phi_vi": 16,
+  "phi_e": 10,
+  "ramos": 2,
+  "s_e": 15,
+  "np": 6,
+  "phi_p": 10,
+  "cob_v": 60,
+  "phi_t": 12.5,
+  "s_t": 13,
+  "phi_d": 10,
+  "s_d": 17,
+  "nx": 18,
+  "phi_x": 12.5,
+  "ny": 18,
+  "phi_y": 12.5,
+  "cob": 45,
+  "dmax": 19
+ },
+ "otimizador": {
+  "x1_min": 1.2,
+  "x1_max": 1.8,
+  "x1_passo": 0.2,
+  "y1_min": 2.0,
+  "y1_max": 3.0,
+  "y1_passo": 0.2,
+  "x2_min": 2.0,
+  "x2_max": 2.8,
+  "x2_passo": 0.2,
+  "y2_min": 2.0,
+  "y2_max": 2.8,
+  "y2_passo": 0.2
+ }
+}

@@ -124,9 +124,10 @@ def _W(P, cx, cy, ux, uy, livre=None):
     return w
 
 
-def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite):
+def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite, a_max=None):
     """V: força do pilar (kN); Msx, Msy: momentos em torno de x e de y no pilar (kN·m); d: altura útil média (m); pil: contorno
     carregado (o pilar, ou o degrau com a altura só da base); limite: planta que tem de conter os contornos.
+    a_max: maior distância a verificar (sapata associada; além dela a ruptura é a de força cortante comum).
     Na sapata corrida os contornos são duas linhas paralelas à parede, por metro."""
     fcd = fck / gc * 1e3
     A, strip = m["area"], m["strip"]
@@ -159,7 +160,10 @@ def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite):
         return {"a": float(a), "u": u, "F": F, "tsd": F / (u * d) + K * M / (W * d), "Wp": W, "pts": P, "cortado": not all(livre)}
     s0 = tensao(0.0)
     secs = []
-    for a in np.arange(0.5, 2.0001, 0.25) * d:
+    dist = np.arange(0.5, 2.0001, 0.25) * d
+    if a_max is not None and a_max < 2 * d:
+        dist = np.append(dist[dist < a_max - 1e-9], a_max) if a_max > 1e-6 else dist[:0]
+    for a in dist:
         if x0 - a < -m["X"] / 2 - 1e-9 or x1 + a > m["X"] / 2 + 1e-9 if strip else limite[0] == "circ" and not all(_dentro(limite, x, y) for x, y in contorno(pil, a)):
             break
         s = tensao(a)

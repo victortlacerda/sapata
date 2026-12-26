@@ -20,6 +20,7 @@
     <div class="campos"><label class="largo">Nome do caso<input data-p="nome" type="text"></label><label class="largo">Obra<input data-p="obra" type="text"></label><label class="largo">Responsável<input data-p="autor" type="text"></label></div>
     <h2>Tipo de sapata <small>Foundation: Type of foundation</small></h2>
     <div id="formas" class="figuras"></div><p id="forma-nome" class="escolhida"></p>
+    <p id="nota-conj" class="dica" hidden>Este tipo não existe no Spread Footing. O solo é conferido no GEO5 por sapatas centradas equivalentes; a viga de equilíbrio ou de rigidez e as armaduras são só do cálculo manual, pela NBR 6118. Os pilares e essa viga ficam no meio da largura, e o fundo da viga, no nível do fundo da sapata.</p>
     <h2>Dimensões <small>Geometry</small></h2>
     <div class="campos"><label id="campo-pilar">Column shape: forma do pilar<select data-p="geometria.pilar"><option value="ret">rectangle: retangular</option><option value="circ">circle: circular</option></select></label></div>
     <div id="campos-forma" class="campos"></div>
@@ -55,7 +56,8 @@
 
   <div class="aba" id="aba-cargas" hidden>
     <h2>Cargas <small>Load</small></h2>
-    <p class="dica">Aplicadas no encontro do pilar com a sapata. O peso da sapata e o da terra sobre ela entram sozinhos. Design: verifica o solo e o concreto. Service: calcula o recalque. Na sapata corrida, valores por metro.</p>
+    <p class="dica" data-conj="divisa,associada,associada_viga" hidden>N1, Mx1, My1, Hx1 e Hy1 são do pilar 1 (o da esquerda; na sapata de divisa, o da divisa). N2 em diante são do pilar 2.</p>
+    <p class="dica">Aplicadas no encontro do pilar com a sapata ou com a viga de equilíbrio ou de rigidez. O peso da sapata e o da terra sobre ela entram sozinhos. Design: verifica o solo e o concreto. Service: calcula o recalque. Na sapata corrida, valores por metro.</p>
     <div class="rolar"><table id="cargas"><thead><tr><th>Nome</th><th>Tipo</th><th>N<br>(kN)</th><th>Mx<br>(kN·m)</th><th>My<br>(kN·m)</th><th>Hx<br>(kN)</th><th>Hy<br>(kN)</th><th></th></tr></thead><tbody></tbody></table></div>
     <button id="mais-carga" type="button">Incluir carga</button> <button id="servico" type="button">Criar as de serviço a partir das de cálculo</button>
     <label class="linha dica">Dividir por <input type="number" step="any" id="div-serv" style="width:80px"></label>
@@ -70,6 +72,7 @@
       <label>Allowable eccentricity: excentricidade máxima e/B<input type="number" step="any" data-p="criterios.e_adm"></label>
       <label>Earth resistance: terra na lateral da sapata<select data-p="criterios.frente"><option value="not considered">not considered: não considerar</option><option value="at rest">at rest: repouso</option><option value="passive">passive: passivo</option><option value="1/3 pass., 2/3 at rest">1/3 pass., 2/3 at rest: 1/3 passivo, 2/3 repouso</option><option value="1/2 pass., 1/2 at rest">1/2 pass., 1/2 at rest: metade e metade</option><option value="2/3 pass., 1/3 at rest">2/3 pass., 1/3 at rest: 2/3 passivo, 1/3 repouso</option></select></label>
     </div>
+    <div class="campos" data-conj="divisa" hidden><label>Parcela do alívio descontada do pilar interno (%)<input type="number" step="any" data-p="criterios.alivio"><span class="dica">A NBR 6122 manda considerar só 50 % do alívio que a viga de equilíbrio traz.</span></label></div>
     <h2>Recalque <small>Settlement</small></h2>
     <div class="campos">
       <label>Restriction of influence zone: fim da zona ativa<select data-p="criterios.zona"><option value="percentage">by percentage of Sigma,Or</option><option value="structural strength">based on structural strength</option></select></label>
@@ -92,12 +95,13 @@
       <label>E<sub>cs</sub> (MPa): módulo do concreto<input type="number" step="any" data-p="material.Ecs"><span class="dica">Vazio: calculado pelo fck (NBR 6118, 8.2.8).</span></label>
     </div>
     <h2>Armadura <small>Dimensioning</small></h2>
-    <div class="campos">
+    <div data-conj="divisa,associada,associada_viga" hidden><p class="dica">Escolha as bitolas; o botão calcula as quantidades e os espaçamentos.</p><button id="ajustar" class="principal" type="button">Calcular quantidades e espaçamentos</button> <span id="msg-ajuste" class="dica"></span><div id="arm-conj" class="rolar"></div><div id="campos-arm" class="campos"></div></div>
+    <div class="campos" data-conj="comum">
       <label>Number of bars: barras na direção x<input type="number" step="1" data-p="armadura.nx"></label><label>Diameter: bitola em x (mm)<input type="number" step="any" data-p="armadura.phi_x"></label>
       <label>Number of bars: barras na direção y<input type="number" step="1" data-p="armadura.ny"></label><label>Diameter: bitola em y (mm)<input type="number" step="any" data-p="armadura.phi_y"></label>
       <label>Reinforcement cover, direction X: cobrimento das barras x (mm)<input type="number" step="any" data-p="armadura.cob_x"></label><label>Reinforcement cover, direction Y: cobrimento das barras y (mm)<input type="number" step="any" data-p="armadura.cob_y"><span class="dica">Se as barras y ficam sobre as x, some o diâmetro das barras x.</span></label>
     </div>
-    <div id="arm-nec"></div>
+    <div id="arm-nec" data-conj="comum"></div>
   </div>
 
   <div class="aba" id="aba-dimensionar" hidden>
@@ -121,6 +125,7 @@
   <div class="vista"><div class="vista-topo"><strong>Vista 3D</strong><span class="dica">arraste para girar, role para aproximar, dois cliques para voltar</span></div><canvas id="v3d"></canvas></div>
   <div class="vista"><div class="vista-topo"><strong>Corte e planta</strong><span class="dica">digite as medidas em verde</span></div><div id="secao"></div><div id="planta"></div></div>
   <div class="vista"><div class="vista-topo"><strong>Resultado</strong><span id="veredito"></span></div><div id="resultado" class="rolar"></div></div>
+  <div class="vista" id="diagramas" hidden><div class="vista-topo"><strong id="dia-titulo"></strong><span class="dica">valores de cálculo, com γf</span></div><div id="dia"></div></div>
 </section>
 </main>
 <script src="vista3d.js"></script><script src="desenho.js"></script><script src="app.js"></script>

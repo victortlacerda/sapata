@@ -308,8 +308,10 @@ def documento(c, r, figs, geo=None, comp=None):
 
 
 def gerar(c, r, figs, pasta, geo=None, comp=None, formatos=("pdf", "docx"), log=print):
-    pasta = Path(pasta)
-    d = documento(c, r, figs, geo, comp)
+    return salvar(documento(c, r, figs, geo, comp), Path(pasta), formatos, log)
+
+
+def salvar(d, pasta, formatos=("pdf", "docx"), log=print):
     out = {"html": str(para_html(d, pasta / "memoria.html"))}
     if "pdf" in formatos:
         pdf, _ = para_pdf(para_latex(d, pasta / "latex", "memoria"), pasta / "memoria.html", log)
