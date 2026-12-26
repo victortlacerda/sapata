@@ -23,8 +23,6 @@ Pela linha de comando:
 Os dez do GEO5: centrada, excêntrica, corrida, com degrau (centrada e excêntrica), circular, circular com degrau, chanfrada
 (centrada e excêntrica) e com degrau circular. Os campos têm os nomes do GEO5 (ax, bx, ay, by, avx, avy, bvx, bvy, t, tv).
 
-## Conferência
-
 Mais três, que o Spread Footing não tem:
 
 - **Sapata de divisa com viga de equilíbrio:** duas sapatas e a viga de equilíbrio entre os pilares. O pilar interno é aliviado só em parte (50 % pela NBR 6122, campo editável).
@@ -36,7 +34,9 @@ armadura das sapatas, força cortante e punção. O botão **Calcular quantidade
 O GEO5 só pode conferir o solo, por sapatas centradas equivalentes, e a sapata interna da de divisa. O resto é só cálculo manual, e a memória diz isso.
 O cálculo foi comparado com os exemplos 8 e 9 de BASTOS, *Sapatas de fundação* (UNESP, 2023).
 
-Limites: os dois pilares e a viga ficam no meio da largura, a base é retangular e a reação do solo é linear (sapata rígida).
+Limites: os dois pilares e a viga de equilíbrio ou de rigidez ficam no meio da largura, a base é retangular e a reação do solo é linear (sapata rígida).
+
+## Conferência
 
 `python testes/testar.py` roda as conferências. Vinte e dois relatórios reais do GEO5, com os dez tipos de sapata, estão em `testes/geo5`, e o cálculo próprio tem de
 bater com todos: tolerância de 2 %, com 3 % na capacidade de carga e na rotação e 4 % na zona de influência.
