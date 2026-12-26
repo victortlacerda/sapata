@@ -19,6 +19,10 @@ sys.path.insert(0, str(RAIZ / "testes_plaxis3d" / "fakes"))
 import plxscripting.easy as F  # noqa: E402
 from sapata.plaxis3d import entrada as E, extrair as X, servidor as SV  # noqa: E402
 import programa_plaxis3d as P  # noqa: E402
+from sapata.plaxis3d.base import api as API  # noqa: E402
+
+# donos da porta falsos: o Input na 10000, o Output nas outras (a trava em si é testada em conexao.py)
+API.donos_da_porta = lambda p: ["C:\\Plaxis3DInput.exe" if p == 10000 else "C:\\Plaxis3DOutput.exe"]
 
 falhas = []
 
@@ -83,14 +87,8 @@ def saida(self, entrada):
 
 def malha(self):
     self._cmd("gotomesh")
-    for n in [n for n in self.objs if n.startswith("Polygon_")]:
-        o = F.Obj(n + "_1", CoarsenessFactor=F.Valor(0.5))
-        o._p["echo"] = lambda o=o: f"{o}\n  CoarsenessFactor: {o.CoarsenessFactor}"
-        # um refino que não "pega" quando recusado, como já aconteceu no PLAXIS real
-        if "refino" in F.RECUSAR:
-            o._p["echo"] = lambda: "CoarsenessFactor: 0.5"
-        self.objs[n + "_1"] = o
-
+    # um refino que não "pega" quando recusado, como já aconteceu no PLAXIS real
+    F.modo_mesh(self, {}, (lambda: "CoarsenessFactor: 0.5") if "refino" in F.RECUSAR else None)
 
 
 F.Obj.echo = lambda self: self._p["echo"]() if "echo" in self._p else ", ".join(sorted(self._p))
@@ -307,6 +305,18 @@ else:
             pg.screenshot(path=os.environ["PRINT"] + "_res.png", full_page=True)
         pg.evaluate("r => mostrarResultado(r)", dict(r1, id="parou"))
         checar("chegou a 2,40 ×" in pg.inner_text("#res .erro") and "não atingida" in pg.inner_text("#res table"), "explica a parada antes do múltiplo")
+        r3 = copy.deepcopy(r1)
+        maior = max(x["recalque_mm"] for x in r3["curva"] if x["ponto"] == "S1")
+        for q in r3["curva"]:
+            if q["ponto"] == "S1":
+                q["recalque_mm"] *= 99.96 * r3["sapatas"][0]["B"] / maior
+        r3["resumo"][0]["F_10pctB_kN"] = None
+        pg.evaluate("r => mostrarResultado(r)", dict(r3, id="quase"))
+        lim = f"{100 * r3['sapatas'][0]['B']:.1f}".replace(".", ",")
+        ult = f"{100 * r3['sapatas'][0]['B'] - .1:.1f}".replace(".", ",")
+        checar(f"{ult} de {lim} mm, com" in pg.inner_text("#res tbody tr"), "10 % de B quase atingido: mostra até onde a curva foi")
+        if os.environ.get("PRINT"):
+            pg.screenshot(path=os.environ["PRINT"] + "_quase.png", full_page=True)
         if os.environ.get("PRINT"):
             pg.screenshot(path=os.environ["PRINT"] + "_parou.png")
         pg.evaluate("r => mostrarResultado(r)", dict(r2, id="antes"))

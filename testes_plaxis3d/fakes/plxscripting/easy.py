@@ -3,6 +3,7 @@
 Os números do Output são inventados (curva hiperbólica e N decrescendo com a profundidade): só testa o fluxo,
 não valida grafias da API real. Para simular uma grafia recusada, ponha o nome em RECUSAR."""
 import math
+import re
 
 LOG = []
 RECUSAR = set()       # ex.: {"embeddedbeammat*"} recusa a forma de um comando só (tutorial) e força o caminho longo
@@ -62,6 +63,43 @@ class Colecao(list):
         self.Name = Valor(nome)
 
 
+class ListaProp:
+    """Propriedade de um grupo, como a PlxObjectPropertyList do plxscripting: não aceita atribuição."""
+
+
+class Grupo(Obj):
+    """Polygon_N no modo Mesh: grupo com os pedaços da superfície."""
+    def __init__(self, nome, pedacos):
+        super().__init__(nome, CoarsenessFactor=ListaProp())
+        self.__dict__["pedacos"] = pedacos
+
+    def __iter__(self):
+        return iter(self.pedacos)
+
+    def __setattr__(self, k, v):
+        raise AttributeError("'PlxObjectPropertyList' object has no attribute '__set__'")
+
+
+def modo_mesh(entrada, divide, eco=None):
+    """Troca cada Polygon_N por um grupo, como no PLAXIS real. `divide` = {área interna: superfície que ela corta}: o
+    pedaço comum se chama Polygon_1_Polygon_2_1 (nome lido no PLAXIS real), e Polygon_2_1 não existe."""
+    ped = {}
+
+    def novo(nome):
+        o = entrada.objs[nome] = Obj(nome, CoarsenessFactor=Valor(0.5))
+        o._p["echo"] = eco or (lambda: f"{nome}\n  CoarsenessFactor: {o.CoarsenessFactor}")
+        return o
+    for n in [n for n in entrada.objs if re.fullmatch(r"Polygon_\d+", n)]:
+        if n in divide:
+            o = novo(f"{divide[n]}_{n}_1")
+            ped[divide[n]].append(o)
+            ped[n] = [o]
+        else:
+            ped[n] = [novo(n + "_1")]
+    for n, os_ in ped.items():
+        entrada.objs[n] = Grupo(n, os_)
+
+
 class Input:
     def __init__(self):
         self.cont = {}
@@ -105,6 +143,19 @@ class Input:
 
     def soilmat(self, *a): self._cmd("soilmat", *a); return self._novo("SoilMat")
     def platemat(self, *a): self._cmd("platemat", *a); return self._novo("PlateMat")
+
+    def beammat(self, *a):
+        self._cmd("beammat", *a)
+        m = self._novo("BeamMat")
+        for k, v in zip(a[::2], a[1::2]):
+            m._p[k] = Valor(v)
+        return m
+
+    def beam(self, p1, p2):
+        self._cmd("beam", p1, p2)
+        b = self._novo("Beam", ext=(p1, p2))
+        self.Beams.append(b)
+        return [self._novo("Point"), self._novo("Point"), self._novo("Line", Beam=b)]
 
     def embeddedbeammat(self, *a):
         self._cmd("embeddedbeammat", *a)
@@ -192,7 +243,8 @@ class Output:
         self.ResultTypes = Obj("ResultTypes", Soil=Tipos("Soil", ["Uz", "Ux", "Uy"]),
                                EmbeddedBeam=Tipos("EmbeddedBeam", ["X", "Y", "Z", "N", "Q12", "Q13", "M2", "M3", "Tskin"]))
         passos = [Obj(f"Step_{i}", Reached=Obj("Reached", SumMstage=Valor(i / 20))) for i in range(1, 21)]
-        self.Phases = [Phase("InitialPhase"), Phase("Estacas"), Phase("Carga")]
+        # no PLAXIS real, a Identification lida no Output traz o nome interno da fase entre colchetes
+        self.Phases = [Phase("Initial phase [InitialPhase]"), Phase("Sapatas [Phase_1]"), Phase("Carga [Phase_2]")]
         for f in self.Phases:
             f._p["Steps"] = Valor(passos)
         self.Nodes = []

@@ -41,7 +41,8 @@ def executar(s_i, g_i, caso, der, avisos, pasta, senha, calcular, eco=print):
     from .modelo import rodar
     res = {"id": caso["id"], "tipo": "sapatas", "ok": False, "calculado": False, "avisos": list(avisos), "erro": None,
            "data": time.strftime("%d/%m/%Y %H:%M"),
-           "sapatas": [{k: s[k] for k in ("nome", "x", "y", "cantos", "B")} for s in der["sapatas"]]}
+           "sapatas": [{k: s[k] for k in ("nome", "x", "y", "cantos", "B")} | {"pilares": [p["cantos"] for p in s["pilares"]]}
+                       for s in der["sapatas"]]}
     E.salvar(caso, str(pasta / "caso.json"))
     info = rodar(s_i, g_i, caso, der, str(pasta), senha=senha, calcular=calcular, eco=eco)
     res["avisos"] += info["avisos"]
@@ -57,8 +58,13 @@ def executar(s_i, g_i, caso, der, avisos, pasta, senha, calcular, eco=print):
             res.update(ex.dados)
             res["avisos"] += ex.avisos
             res["arquivos"] = [os.path.basename(a) for a in arqs.values()]
+            if res["incompleto"]:
+                res["erro"] = ("o PLAXIS calculou, mas a leitura não trouxe " + "; ".join(res["faltas"])
+                               + (". O Output parou de responder" if not ex.output_ok else "")
+                               + ". O projeto calculado está salvo; os números que aparecem são parciais. Rode de novo.")
         except Exception as e:  # noqa: BLE001
-            res["avisos"].append(f"calculou, mas a leitura dos resultados falhou: {e}")
+            res["incompleto"], res["erro"] = True, f"o PLAXIS calculou, mas a leitura dos resultados falhou: {e}"
+        res["ok"] = not res["incompleto"]
     gravar(pasta, res)
     return res
 
@@ -75,6 +81,8 @@ class Trabalho(S.Trabalho):
             api.garantir_plxscripting(self.plaxis_python)
             try:
                 s_i, g_i = api.conectar(porta, senha)
+            except api.ErroPlaxis:
+                raise
             except Exception as e:  # noqa: BLE001
                 raise api.ErroPlaxis(f"não conectei ao PLAXIS 3D na porta {porta}. Confira se o Input está aberto com o "
                                      f"servidor de scripts ativo e se a senha é a do 3D ({type(e).__name__}).") from None
