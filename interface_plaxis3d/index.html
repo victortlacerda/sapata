@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sapata · PLAXIS 3D</title>
+<style>
+:root{
+  --accent: rgb(21,102,209);
+  --accent-d: rgb(14,72,150);
+  --accent-lt: rgba(21,102,209,.10);
+  --accent-md: rgba(21,102,209,.28);
+  --bg:#eef2f8; --surface:#ffffff; --surface2:#f5f8fc;
+  --border:#cfdbeb; --border2:#e3eaf4;
+  --text:#14233b; --muted:#5a6f8c; --muted2:#8ea0b8;
+  --ok:#0e7a5a;
+  --warn:#b26a00; --err:#b3261e;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);color:var(--text);background:var(--bg);font-size:13px;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:380px 1fr;grid-template-rows:52px 1fr;height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+header h1{font-size:15px;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12px}
+header .sp{flex:1}
+.pill{font-family:var(--mono);font-size:11px;color:var(--accent);background:var(--accent-lt);border:1px solid var(--border);padding:3px 9px;border-radius:20px}
+
+/* ---- barra lateral ---- */
+aside{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--border)}
+.tabs button{flex:1;padding:10px 4px;border:0;background:none;cursor:pointer;color:var(--muted);font-weight:600;font-size:12px;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.panes{flex:1;overflow:auto;min-height:0}
+.pane{display:none;padding:12px 14px 30px}
+.pane.on{display:block}
+.sec{margin-bottom:16px}
+.sec h3{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:8px;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:6px 8px}
+label.f{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
+label.f input,label.f select{padding:5px 7px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--text);font-size:12.5px;min-width:0;width:100%}
+label.f input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-md);border-color:var(--accent)}
+.btn{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;font-size:12px;color:var(--text)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{background:var(--accent-d);color:#fff}
+.btn.full{width:100%}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.note{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:6px}
+.note b{color:var(--text)}
+.box{border:1px solid var(--border2);background:var(--surface2);border-radius:7px;padding:9px 10px}
+textarea{width:100%;min-height:110px;border:1px solid var(--border);border-radius:6px;padding:7px;font-family:var(--mono);font-size:11.5px;resize:vertical}
+.drop{border:1.5px dashed var(--accent-md);border-radius:8px;padding:16px 10px;text-align:center;color:var(--muted);cursor:pointer;background:var(--accent-lt)}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--accent)}
+.layers{max-height:260px;overflow:auto;border:1px solid var(--border2);border-radius:6px}
+.layers table{width:100%;border-collapse:collapse;font-size:11.5px}
+.layers td{padding:4px 6px;border-bottom:1px solid var(--border2)}
+.layers td:first-child{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layers select{font-size:11px;padding:2px;border:1px solid var(--border);border-radius:4px;width:100%}
+.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.warns{list-style:none;font-size:11.5px}
+.warns li{padding:4px 0 4px 18px;position:relative;border-bottom:1px dashed var(--border2);line-height:1.4}
+.warns li::before{content:"!";position:absolute;left:2px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--warn);color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center}
+.warns li.ok::before{content:"✓";background:var(--ok)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.kv span:nth-child(even){font-family:var(--mono)}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+
+/* ---- área principal ---- */
+main{position:relative;display:grid;grid-template-rows:auto 1fr 6px var(--tableH,250px);min-height:0;min-width:0}
+.toolbar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tool{display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-weight:600;font-size:12px}
+.tool kbd{font-family:var(--mono);font-size:10px;color:var(--muted2);border:1px solid var(--border2);border-radius:3px;padding:0 3px}
+.tool.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tool.on kbd{color:#d9e7fb;border-color:rgba(255,255,255,.4)}
+.tool svg{width:14px;height:14px}
+.vsep{width:1px;height:22px;background:var(--border);margin:0 3px}
+.toolbar .chk{font-size:11.5px;color:var(--muted)}
+.toolbar input[type=number]{width:58px;padding:3px 5px;border:1px solid var(--border);border-radius:5px;font-size:12px}
+.stage{position:relative;min-height:0;background:#fbfcfe;overflow:hidden}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.status{position:absolute;left:0;right:0;bottom:0;display:flex;gap:16px;padding:4px 10px;font-family:var(--mono);font-size:11px;color:var(--muted);background:rgba(255,255,255,.88);border-top:1px solid var(--border2);pointer-events:none}
+.status b{color:var(--text);font-weight:600}
+.legend{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:11.5px;line-height:1.7;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--muted2);text-align:center;font-size:13px;line-height:1.7}
+.resizer{background:var(--border);cursor:row-resize}
+.resizer:hover{background:var(--accent-md)}
+.tablewrap{background:var(--surface);overflow:auto;min-height:0}
+table.el{width:100%;border-collapse:collapse;font-size:12px}
+table.el th{position:sticky;top:0;background:var(--surface2);z-index:1;text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:6px 5px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.el td{padding:2px 4px;border-bottom:1px solid var(--border2);white-space:nowrap}
+table.el tr.sel td{background:var(--accent-lt)}
+table.el input,table.el select{width:100%;min-width:52px;padding:3px 4px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:12px;font-family:var(--mono)}
+table.el input:hover,table.el select:hover{border-color:var(--border)}
+table.el input:focus{background:#fff;border-color:var(--accent);outline:none}
+table.el input:disabled{color:var(--muted2)}
+table.el td.nm input{font-family:var(--sans);font-weight:600;min-width:64px}
+table.el select{min-width:84px}
+.tag{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.xbtn{border:0;background:none;cursor:pointer;color:var(--muted2);font-size:15px;padding:0 6px}
+.xbtn:hover{color:var(--err)}
+.tbar{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--border2);background:var(--surface);position:sticky;left:0}
+.tbar .cnt{color:var(--muted);font-size:12px}
+.tbar input{padding:3px 7px;border:1px solid var(--border);border-radius:5px;font-size:12px;width:160px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:9px 16px;border-radius:8px;font-size:12.5px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:80vw}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.cam{border:1px solid var(--border);border-left:5px solid var(--c,#ccc);border-radius:7px;padding:8px 9px;margin-bottom:8px;background:var(--surface2)}
+.cam .top{display:flex;gap:5px;align-items:center;margin-bottom:6px}
+.cam .top input{flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-weight:600;font-size:12.5px}
+.cam .top button{border:1px solid var(--border);background:#fff;border-radius:5px;width:26px;height:26px;cursor:pointer;color:var(--muted)}
+.cam .top button:hover{color:var(--accent);border-color:var(--accent)}
+.cam input.falta{border-color:var(--warn);background:#fff8ec}
+#res{position:absolute;inset:0;z-index:20;background:var(--surface);overflow:auto;padding:14px 18px 30px}
+#res .cab{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+#res h2{font-size:17px;flex:1;min-width:200px;overflow-wrap:anywhere}
+#res .graf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;margin:12px 0}
+#res figure{border:1px solid var(--border2);border-radius:8px;padding:10px 12px;position:relative}
+#res figcaption{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:600;margin-bottom:4px}
+#res figcaption select{border:1px solid var(--border);border-radius:5px;padding:3px 6px;background:#fff;font-weight:400}
+#res figure svg{width:100%;display:block;touch-action:none}
+#res .dica{position:absolute;pointer-events:none;background:var(--text);color:#fff;border-radius:5px;padding:4px 7px;font-size:11.5px;white-space:nowrap}
+#res .erro{border-left:4px solid var(--err);background:#fdf3f2;padding:9px 12px;border-radius:5px;margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
+#res .rol{overflow-x:auto}
+#res table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+#res th{text-align:right;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
+#res td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--border2)}
+#res th:first-child,#res td:first-child{text-align:left}
+#res tbody tr{cursor:pointer}#res tbody tr:hover{background:var(--surface2)}#res tbody tr.on{background:var(--accent-lt)}
+#res pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:11.5px;line-height:1.5;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:10px;max-height:55vh;overflow:auto}
+[hidden]{display:none!important}
+#perfil svg{width:100%;display:block}
+pre.json{font-family:var(--mono);font-size:10.5px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:8px;max-height:260px;overflow:auto;white-space:pre}
+@media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:52px auto 1fr}aside{max-height:40vh}header{grid-column:1}}
+#gMapa text{pointer-events:none}#gMapa polygon{cursor:pointer}
+#res .numeros{display:flex;flex-wrap:wrap;gap:10px 34px;margin:12px 0}#res .numeros b{display:block;font-size:20px;font-variant-numeric:tabular-nums}#res .numeros span{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">S</div>
+  <div>
+    <h1>Sapata · PLAXIS 3D</h1>
+    <div class="sub">Sapatas por coordenadas, desenho DXF ou clique na planta</div>
+  </div>
+  <div class="sp"></div>
+  <span class="pill" id="pillCount">0 sapatas</span>
+  <span class="pill">contrato v1</span>
+</header>
+
+<aside>
+  <div class="tabs" id="tabs">
+    <button data-t="el" class="on">Sapatas</button>
+    <button data-t="dxf">DXF / DWG</button>
+    <button data-t="tab">Coordenadas</button>
+    <button data-t="solo">Solo</button>
+    <button data-t="exp">PLAXIS 3D</button>
+  </div>
+  <div class="panes">
+
+  <!-- ===== ELEMENTOS ===== -->
+  <div class="pane on" id="p-el">
+    <div class="sec">
+      <h3>Padrões da sapata (novas)</h3>
+      <div class="grid2">
+        <label class="f">L, lado em x (m)<input type="number" step="0.05" id="dS_L"></label>
+        <label class="f">W, lado em y (m)<input type="number" step="0.05" id="dS_W"></label>
+        <label class="f">Espessura d (m)<input type="number" step="0.05" id="dS_d"></label>
+        <label class="f">Cota do plano z (m)<input type="number" step="0.1" id="dS_cz"></label>
+        <label class="f">Rotação (graus)<input type="number" step="1" id="dS_rot"></label>
+        <label class="f">Carga (kN)<input type="number" step="10" id="dS_carga"></label>
+      </div>
+      <p class="note">z = 0 é a superfície do terreno; negativo = sapata embutida (profundidade = −z), igual ao PLAXIS.</p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="applyDefaults" title="Aplica os padrões acima às sapatas selecionadas">Aplicar às selecionadas</button>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>Arranjo retangular</h3>
+      <div class="box">
+        <div class="grid3">
+          <label class="f">x₀ (m)<input type="number" id="arX" value="0"></label>
+          <label class="f">y₀ (m)<input type="number" id="arY" value="0"></label>
+          <label class="f">nx<input type="number" id="arNx" value="2" min="1"></label>
+          <label class="f">ny<input type="number" id="arNy" value="2" min="1"></label>
+          <label class="f">Grupo<input type="text" id="arG"></label>
+          <label class="f">sx (m)<input type="number" id="arSx" value="5" step="0.05"></label>
+          <label class="f">sy (m)<input type="number" id="arSy" value="5" step="0.05"></label>
+          <label class="f">&nbsp;<button class="btn pri" id="arGo">Gerar</button></label>
+        </div>
+        <p class="note">(x₀, y₀) é o centro do arranjo em coordenadas globais. sx e sy são as distâncias entre centros.</p>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>Atalhos</h3>
+      <p class="note"><b>V</b> selecionar · <b>S</b> sapata · <b>F</b> enquadrar · <b>Del</b> apagar · <b>Ctrl+Z / Ctrl+Y</b> desfazer/refazer · <b>Ctrl+A</b> tudo · setas movem a seleção pelo passo da grade.<br>Roda do mouse = zoom; arrastar com botão do meio, botão direito ou <b>espaço</b> = mover a vista. Arrastar no vazio (modo V) seleciona por janela.</p>
+    </div>
+  </div>
+
+  <!-- ===== DXF ===== -->
+  <div class="pane" id="p-dxf">
+    <div class="sec">
+      <div class="drop" id="dropDxf">Solte o <b>.dxf</b> aqui ou clique para escolher<br><span style="font-size:11px">DWG: converta antes (veja abaixo)</span></div>
+      <input type="file" id="fileDxf" accept=".dxf,.DXF,.dwg,.DWG" hidden>
+    </div>
+    <div class="sec" id="dxfInfo" style="display:none">
+      <h3>Arquivo</h3>
+      <div class="kv" id="dxfKv"></div>
+      <div class="grid2" style="margin-top:8px">
+        <label class="f">Unidade do desenho<select id="dxfUnit">
+          <option value="0.001">milímetro</option><option value="0.01">centímetro</option><option value="1">metro</option>
+          <option value="0.0254">polegada</option><option value="0.3048">pé</option></select></label>
+        <label class="f">Mostrar desenho<select id="dxfShow"><option value="1">sim</option><option value="0">não</option></select></label>
+      </div>
+      <p class="note" id="dxfUnitNote"></p>
+    </div>
+    <div class="sec" id="dxfLayersSec" style="display:none">
+      <h3>Camadas (layers): o que cada uma representa</h3>
+      <div class="layers"><table id="dxfLayers"></table></div>
+      <p class="note"><b>Sapatas</b>: cada polilinha fechada retangular vira uma sapata (L, W e rotação lidos do desenho; retângulos dentro de outro, como pilares, são descartados). <b>Pontos</b>: blocos (INSERT) e POINT viram sapatas com as dimensões padrão. <b>Rótulos</b>: textos usados para nomear a sapata mais próxima.</p>
+      <div class="grid2" style="margin-top:8px">
+        <label class="f">Sapatas anteriores do DXF<select id="dxfReplace"><option value="1">substituir</option><option value="0">manter e somar</option></select></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn pri" id="dxfDetect">Detectar sapatas</button>
+        <button class="btn" id="dxfFit">Enquadrar desenho</button>
+      </div>
+      <p class="note" id="dxfResult"></p>
+    </div>
+    <div class="sec">
+      <h3>Arquivo DWG</h3>
+      <div class="box note" style="margin:0">
+        O DWG é um formato fechado e o navegador não o lê. Duas saídas:<br>
+        1. No AutoCAD: <b>Salvar como → DXF</b>.<br>
+        2. Sem AutoCAD: instale o <b>ODA File Converter</b> (gratuito) e arraste o .dwg sobre o <b>dwg_para_dxf.bat</b> da pasta <b>python/</b> deste projeto. Ele grava o .dxf ao lado do .dwg.
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== COORDENADAS ===== -->
+  <div class="pane" id="p-tab">
+    <div class="sec">
+      <h3>Colar do Excel ou CSV</h3>
+      <textarea id="pasteTxt" placeholder="nome	x	y	L	W	d	Df	carga
+S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
+      <div class="grid2" style="margin-top:6px">
+        <label class="f">Linhas atuais<select id="pasteReplace"><option value="0">manter e somar</option><option value="1">substituir tudo</option></select></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn pri" id="pasteGo">Importar</button>
+        <button class="btn" id="pasteExample">Exemplo</button>
+        <button class="btn" id="copyTable">Copiar tabela atual</button>
+      </div>
+      <p class="note" id="pasteResult"></p>
+    </div>
+    <div class="sec">
+      <h3>Colunas reconhecidas</h3>
+      <p class="note">
+        Com cabeçalho na 1ª linha, a ordem é livre. Nomes aceitos (sem acento, maiúsculas ou minúsculas):<br>
+        <b>nome</b> (id, elemento, pilar) · <b>x</b> (e, este, leste) · <b>y</b> (n, norte) ·
+        <b>L</b> (lx) · <b>W</b> (ly) · <b>d</b> (esp, espessura) · <b>cz</b> (z, cota) ou <b>Df</b> (profundidade, vira z = −Df) · <b>rot</b> (angulo) ·
+        <b>carga</b> (p, fz, carga_kn) · <b>grupo</b>. Se houver a coluna <b>tipo</b>, só entram as linhas de sapata.<br>
+        Sem cabeçalho: <b>nome, x, y</b> (ou só <b>x, y</b>). Separador: tabulação, ponto e vírgula ou vírgula; vírgula decimal é aceita.
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== SOLO ===== -->
+  <div class="pane" id="p-solo">
+    <div class="sec">
+      <h3>Nível d'água</h3>
+      <div class="grid2"><label class="f">Cota z do nível d'água (m)<input inputmode="decimal" id="soloNA" placeholder="ex.: -3"></label></div>
+      <p class="note">z = 0 no terreno; negativo para baixo. Sem água: use uma cota abaixo do fundo do modelo.</p>
+    </div>
+    <div class="sec">
+      <h3>Camadas, de cima para baixo</h3>
+      <div id="camadas"></div>
+      <div class="row">
+        <button class="btn pri" id="camAdd">Adicionar camada</button>
+        <button class="btn" id="camEx">Carregar exemplo</button>
+      </div>
+      <p class="note">Cada camada tem o seu modelo constitutivo; os campos mudam com ele. Parâmetros efetivos; passe o mouse no nome do campo para ver o que é. <b>Não drenado A</b> gera poropressão na fase de carga. A última camada vai até o fundo do modelo.</p>
+    </div>
+    <div class="sec">
+      <h3>Perfil</h3>
+      <div id="perfil"></div>
+    </div>
+    <div class="sec">
+      <h3>Modelo das sapatas</h3>
+      <div class="grid3">
+        <label class="f">fck (MPa)<input inputmode="decimal" id="sap_fck_MPa"></label>
+        <label class="f">Carga até (× serviço)<input inputmode="decimal" id="sap_fator_carga"></label>
+        <label class="f">Passos mínimos<input inputmode="decimal" id="sap_passos"></label>
+        <label class="f">Malha<select id="sap_malha"><option>very coarse</option><option>coarse</option><option>medium</option><option>fine</option><option>very fine</option></select></label>
+        <label class="f">Refino nas sapatas<input inputmode="decimal" id="sap_refino"></label>
+      </div>
+      <p class="note">A <b>Carga</b> da tabela é a de serviço. O cálculo sobe todas as cargas juntas até o múltiplo escolhido, para mostrar a folga até a ruptura. No refino, valor menor é malha mais fina: 0,1 foi o usado na sapata já validada; 1 desliga.</p>
+    </div>
+  </div>
+
+  <!-- ===== EXPORTAR ===== -->
+  <div class="pane" id="p-exp">
+    <div class="sec">
+      <h3>Origem local do modelo</h3>
+      <label class="f">Origem (x_local = x_global − x₀)<select id="orMode">
+        <option value="min">canto mínimo das sapatas, arredondado a 1 m</option>
+        <option value="centro">centro das sapatas, arredondado a 1 m</option>
+        <option value="manual">manual</option>
+        <option value="zero">sem translação (x₀ = y₀ = 0)</option>
+      </select></label>
+      <div class="grid2" style="margin-top:6px">
+        <label class="f">x₀ (m)<input type="number" id="orX" step="1"></label>
+        <label class="f">y₀ (m)<input type="number" id="orY" step="1"></label>
+      </div>
+      <p class="note">Coordenadas UTM (da ordem de 10⁶ m) atrapalham a malha e a precisão no PLAXIS; o contrato leva as duas: locais (para o modelo) e globais (para conferência).</p>
+    </div>
+    <div class="sec">
+      <h3>Domínio sugerido</h3>
+      <div class="grid2">
+        <label class="f">Folga lateral (m)<input type="number" id="domMargin" step="0.5" placeholder="auto"></label>
+        <label class="f">Profundidade (m)<input type="number" id="domDepth" step="0.5" placeholder="auto"></label>
+      </div>
+      <div class="kv" id="domKv" style="margin-top:8px"></div>
+      <p class="note">Automático: folga = máx(3 × maior lado, 5 m); profundidade = 4 × maior lado abaixo da sapata mais funda. Deixe em branco para usar o automático.</p>
+    </div>
+    <div class="sec">
+      <h3>Conferências</h3>
+      <ul class="warns" id="warns"></ul>
+    </div>
+    <div class="sec">
+      <h3>Calcular no PLAXIS 3D</h3>
+      <label class="f">Nome do projeto<input id="projNome" maxlength="60"></label>
+      <p class="note" id="semLocal">Para calcular daqui, abra o app pelo <b>PROGRAMA_PLAXIS3D.bat</b> no computador do PLAXIS. Nesta página você monta o caso e baixa o arquivo.</p>
+      <div id="comLocal" hidden>
+        <div class="grid2" style="margin-top:6px">
+          <label class="f">Senha do servidor (3D)<input type="password" id="plxSenha" autocomplete="off"></label>
+          <label class="f">Porta<input inputmode="numeric" id="plxPorta" value="10000"></label>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn" id="plxAbrir">Abrir o PLAXIS 3D</button><button class="btn" id="plxConferir">Conferir caso</button></div>
+        <label class="f" id="plxExeBox" style="margin-top:6px" hidden>Caminho do PLAXIS 3D Input (.exe)<input id="plxExe" placeholder="C:\Program Files\...\Plaxis3DInput.exe"></label>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="plxMontar"> só montar o modelo, sem calcular</label>
+        <button class="btn pri full" id="plxRodar" style="margin-top:8px">Rodar no PLAXIS 3D</button>
+        <div class="box" id="plxConfirma" style="margin-top:8px" hidden>
+          <p style="font-size:12.5px;line-height:1.45">O projeto aberto no PLAXIS 3D vai ser <b>fechado</b> para criar o novo. Salve antes o que precisar.</p>
+          <div class="row" style="margin-top:8px"><button class="btn pri" id="plxSim">Já salvei, rodar</button><button class="btn" id="plxNao">Cancelar</button></div>
+        </div>
+        <p class="note" id="plxMsg" role="status"></p>
+        <label class="f" style="margin-top:6px">Resultados anteriores<select id="plxCasos"></select></label>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>Arquivo</h3>
+      <div class="row">
+        <button class="btn" id="expJson">Baixar JSON (PLAXIS 3D)</button>
+        <button class="btn" id="expCsv">Baixar CSV</button>
+        <button class="btn" id="expCopy">Copiar JSON</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="impJson">Abrir JSON salvo</button>
+        <button class="btn" id="clearAll">Limpar tudo</button>
+        <input type="file" id="fileJson" accept=".json" hidden>
+      </div>
+      <p class="note">O JSON é o <b>contrato v1</b> de locação e também roda sem a tela, com <b>programa_plaxis3d.py --caso</b>. Leva a locação, o solo e as opções do modelo, e também reabre aqui.</p>
+      <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Pré-visualizar JSON</summary><pre class="json" id="jsonPrev"></pre></details>
+    </div>
+  </div>
+  </div>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <button class="tool on" data-mode="sel" title="Selecionar e mover">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1l10 6-4.2 1.1L11 13l-1.8.9-2.2-4.8L3 12z"/></svg>Selecionar <kbd>V</kbd></button>
+    <button class="tool" data-mode="sapata" title="Clique na planta para posicionar sapatas">
+      <svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" fill="currentColor" fill-opacity=".25" stroke="currentColor"/></svg>Sapata <kbd>S</kbd></button>
+    <div class="vsep"></div>
+    <label class="chk"><input type="checkbox" id="snapGrid" checked> grade</label>
+    <input type="number" id="gridStep" value="0.05" step="0.01" min="0.001" title="Passo da grade de captura (m)">
+    <span style="font-size:11px;color:var(--muted)">m</span>
+    <label class="chk"><input type="checkbox" id="snapDxf" checked> captura no DXF</label>
+    <div class="vsep"></div>
+    <button class="tool" id="btnFit" title="Enquadrar (F)">Enquadrar <kbd>F</kbd></button>
+    <button class="tool" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+    <button class="tool" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+    <button class="tool" id="btnDel" title="Apagar seleção (Del)">Apagar</button>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="empty" id="empty">Clique em <b>Sapata</b> e depois na planta,<br>abra um DXF ou cole coordenadas.</div>
+    <div class="legend">
+      <div><span class="swatch" style="background:rgba(21,102,209,.35);border:1px solid var(--accent)"></span>Sapata</div>
+      <div><span class="swatch" style="border:1px dashed #8a4fd0"></span>Domínio sugerido</div>
+    </div>
+    <div class="status" id="status"><span>X <b id="stX">–</b></span><span>Y <b id="stY">–</b></span><span>local <b id="stL">–</b></span><span id="stSnap"></span><span style="flex:1"></span><span id="stSel"></span></div>
+  </div>
+  <div class="resizer" id="resizer"></div>
+  <div class="tablewrap" id="tablewrap">
+    <div class="tbar"><span class="cnt" id="tCount"></span><input id="tFilter" placeholder="filtrar por nome ou grupo"><span class="note" style="margin:0">Coordenadas globais em m. Cota z = plano da base da sapata.</span></div>
+    <table class="el"><thead><tr>
+      <th></th><th>Nome</th><th>X (m)</th><th>Y (m)</th><th>Cota z (m)</th>
+      <th>L (m)</th><th>W (m)</th><th>d (m)</th><th>Rot. (°)</th><th>Carga (kN)</th><th>Grupo</th><th></th>
+    </tr></thead><tbody id="tbody"></tbody></table>
+  </div>
+  <section id="res" hidden aria-label="Resultados do PLAXIS 3D"></section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Sapata · PLAXIS 3D  ·  contrato v1
+   Todas as coordenadas internas em metros, sistema GLOBAL do desenho.
+   ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const fmt = (v, n = 3) => (v === null || v === undefined || !isFinite(v)) ? "" : (+v.toFixed(n)).toString();
+const num = s => { if (s === null || s === undefined) return NaN; s = String(s).trim().replace(/\s/g, ""); if (s === "") return NaN; if (s.includes(",") && !s.includes(".")) s = s.replace(",", "."); else if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", "."); return parseFloat(s); };
+const deg = Math.PI / 180;
+let uidSeq = 1;
+const uid = () => "u" + (uidSeq++);
+
+/* ---------------- estado ---------------- */
+const S = {
+  elementos: [],
+  padroes: {
+    sapata: { L: 1.5, W: 1.5, d: 0.5, cz: -1.0, rot: 0, carga: 0 }
+  },
+  origem: { modo: "min", x0: 0, y0: 0 },
+  dominio: { margem: null, profundidade: null },
+  projeto: { nome: "Locação" },
+  solo: { nivel_agua: null, camadas: [] }
+};
+let sel = new Set();
+let mode = "sel";
+let dxf = null;          // { raw, layers, roles, flat, paths, snaps, ext }
+const view = { cx: 0, cy: 0, scale: 40 }; // px por metro
+
+/* ---------------- modelo das sapatas ---------------- */
+const PADRAO = { fck_MPa: 25, fator_carga: 3, passos: 30, malha: "medium", refino: 0.25 }, CHAVE_MODELO = "sapatas-plaxis3d-modelo";
+let mod = { ...PADRAO };
+try { mod = { ...mod, ...JSON.parse(localStorage.getItem(CHAVE_MODELO) || "{}") }; } catch (e) { }
+const FAIXA = { fck_MPa: v => v >= 10 && v <= 50, fator_carga: v => v >= 1, passos: v => v >= 1, refino: v => v > 0 && v <= 1 };
+const mostraModelo = () => { for (const k in PADRAO) $("sap_" + k).value = mod[k]; };
+const guardaModelo = () => { try { localStorage.setItem(CHAVE_MODELO, JSON.stringify(mod)); } catch (e) { } };
+for (const k in PADRAO) $("sap_" + k).addEventListener("change", () => {
+  const el = $("sap_" + k);
+  if (k === "malha") mod.malha = el.value;
+  else { const v = num(el.value); if (isFinite(v) && FAIXA[k](v)) mod[k] = k === "passos" ? Math.round(v) : v; else toast({ fck_MPa: "fck entre 10 e 50 MPa.", refino: "Refino maior que 0 e até 1.", fator_carga: "O múltiplo precisa ser 1 ou mais." }[k] || "Valor inválido."); }
+  mostraModelo(); guardaModelo(); renderExport();
+});
+
+/* ---------------- desfazer ---------------- */
+const hist = [], redoStack = [];
+function snapshot() { return JSON.stringify({ e: S.elementos, o: S.origem, d: S.dominio, s: S.solo }); }
+function pushHist() { hist.push(snapshot()); if (hist.length > 200) hist.shift(); redoStack.length = 0; }
+function restore(s) { const o = JSON.parse(s); S.elementos = o.e; S.origem = o.o; S.dominio = o.d; S.solo = o.s; sel.clear(); renderSolo(); refreshAll(); }
+function undo() { if (!hist.length) return; redoStack.push(snapshot()); restore(hist.pop()); }
+function redo() { if (!redoStack.length) return; hist.push(snapshot()); restore(redoStack.pop()); }
+
+/* ---------------- elementos ---------------- */
+function nextName() {
+  let mx = 0;
+  for (const e of S.elementos) { const m = /^S(\d+)$/.exec(e.nome); if (m) mx = Math.max(mx, +m[1]); }
+  return "S" + (mx + 1);
+}
+function novaSapata(x, y, extra = {}) {
+  const e = { id: uid(), nome: extra.nome || nextName(), tipo: "sapata", x, y, grupo: "", fonte: extra.fonte || "clique", ...S.padroes.sapata };
+  for (const k in extra) if (extra[k] !== undefined && !(typeof extra[k] === "number" && isNaN(extra[k]))) e[k] = extra[k];
+  return e;
+}
+function ensureFields(e) {
+  const p = S.padroes.sapata;
+  for (const k of ["L", "W", "d", "cz", "rot"]) if (!isFinite(e[k])) e[k] = p[k];
+  if (!isFinite(e.carga)) e.carga = 0;
+  if (e.grupo === undefined || e.grupo === null) e.grupo = "";
+  return e;
+}
+function cantosSapata(e) {
+  const c = Math.cos((e.rot || 0) * deg), s = Math.sin((e.rot || 0) * deg), hx = e.L / 2, hy = e.W / 2;
+  return [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([u, v]) => [e.x + u * c - v * s, e.y + u * s + v * c]);
+}
+function raioEnvolvente(e) { return Math.hypot(e.L, e.W) / 2; }
+
+/* ---------------- origem e domínio ---------------- */
+function bbox(list) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const e of list) {
+    const pts = cantosSapata(e);
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return isFinite(x0) ? { x0, y0, x1, y1 } : null;
+}
+function origemAtual() {
+  const o = S.origem, b = bbox(S.elementos);
+  if (o.modo === "zero") return { x0: 0, y0: 0 };
+  if (o.modo === "manual") return { x0: +o.x0 || 0, y0: +o.y0 || 0 };
+  if (!b) return { x0: 0, y0: 0 };
+  if (o.modo === "centro") return { x0: Math.round((b.x0 + b.x1) / 2), y0: Math.round((b.y0 + b.y1) / 2) };
+  return { x0: Math.floor(b.x0), y0: Math.floor(b.y0) };
+}
+function dominioSugerido() {
+  const sap = S.elementos, b = bbox(sap); if (!b) return null;
+  const lado = Math.max(...sap.map(e => Math.max(e.L, e.W))), dig = v => isFinite(v) && v > 0;
+  const margemAuto = Math.max(3 * lado, 5), profAuto = Math.ceil(Math.max(...sap.map(e => -e.cz + 4 * lado), 5));
+  const margem = dig(S.dominio.margem) ? S.dominio.margem : margemAuto, profundidade = dig(S.dominio.profundidade) ? S.dominio.profundidade : profAuto;
+  return { xmin: b.x0 - margem, xmax: b.x1 + margem, ymin: b.y0 - margem, ymax: b.y1 + margem, profundidade, margem, margemAuto, profAuto };
+}
+
+/* ---------------- conferências ---------------- */
+function conferencias() {
+  const W = [], els = S.elementos;
+  const nomes = {};
+  for (const e of els) { const k = (e.nome || "").trim(); if (!k) W.push(`Sapata sem nome (em ${fmt(e.x, 2)}; ${fmt(e.y, 2)}).`); nomes[k] = (nomes[k] || 0) + 1; }
+  for (const k in nomes) if (k && nomes[k] > 1) W.push(`Nome repetido: “${k}” aparece ${nomes[k]} vezes.`);
+  const sap = els;
+  for (const e of sap) {
+    if (!(e.L > 0 && e.W > 0 && e.d > 0)) W.push(`${e.nome}: L, W e d precisam ser maiores que zero.`);
+    if (e.cz > 0) W.push(`${e.nome}: cota do plano acima do terreno (z = ${fmt(e.cz)} m).`);
+  }
+  // sobreposição de sapatas (teste por eixos separadores)
+  let nSob = 0;
+  for (let i = 0; i < sap.length; i++) for (let j = i + 1; j < sap.length; j++) {
+    const a = sap[i], b = sap[j];
+    if (Math.hypot(a.x - b.x, a.y - b.y) > raioEnvolvente(a) + raioEnvolvente(b)) continue;
+    if (polysOverlap(cantosSapata(a), cantosSapata(b))) { if (nSob < 8) W.push(`Sapatas sobrepostas em planta: ${a.nome} e ${b.nome}.`); nSob++; }
+  }
+  if (nSob > 8) W.push(`… mais ${nSob - 8} pares de sapatas sobrepostas.`);
+  const ks = ["nome", "espessura", "E", "c", "phi"];
+  if (S.solo.camadas.some(c => SOLO_EXEMPLO.camadas.some(x => ks.every(k => c[k] === x[k])))) W.unshift("SOLO DE EXEMPLO: há camada com os valores de exemplo; o resultado não serve para projeto.");
+  const sem = sap.filter(e => !(e.carga > 0));
+  if (sem.length) W.push(sem.length === sap.length ? "Nenhuma sapata tem carga: preencha a coluna Carga na tabela." : `Sem carga, entram só com o peso próprio: ${sem.slice(0, 6).map(e => e.nome).join(", ")}${sem.length > 6 ? "…" : ""}.`);
+  return els.length ? W.concat(conferirSolo()) : W;
+}
+function polysOverlap(A, B) {
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length], nx = y2 - y1, ny = x1 - x2;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of A) { const p = nx * x + ny * y; a0 = Math.min(a0, p); a1 = Math.max(a1, p); }
+    for (const [x, y] of B) { const p = nx * x + ny * y; b0 = Math.min(b0, p); b1 = Math.max(b1, p); }
+    const tol = 1e-9 * Math.hypot(nx, ny);
+    if (a1 <= b0 + tol || b1 <= a0 + tol) return false;
+  }
+  return true;
+}
+
+/* ---------------- solo ---------------- */
+// Mesma tabela de MODELOS_SOLO em sapata/plaxis3d/base/contrato_locacao.py
+const MODELOS_SOLO = {
+  MC: { nome: "Mohr-Coulomb", campos: ["E", "nu", "c", "phi", "psi"] },
+  HS: { nome: "Hardening Soil", campos: ["E50", "Eoed", "Eur", "m", "nu_ur", "pref", "c", "phi", "psi", "OCR"] },
+  HSsmall: { nome: "HS small", campos: ["E50", "Eoed", "Eur", "m", "nu_ur", "pref", "c", "phi", "psi", "G0", "gamma07", "OCR"] },
+  SS: { nome: "Soft Soil", campos: ["lambda_mod", "kappa_mod", "nu_ur", "c", "phi", "psi", "OCR"] },
+  MCC: { nome: "Modified Cam-Clay", campos: ["lambda", "kappa", "M", "nu_ur", "e_init", "phi_inter", "OCR"] },
+  LE: { nome: "Linear Elastic", campos: ["E", "nu"] }
+};
+const DRENAGENS = { D: "Drenado", UA: "Não drenado A" };
+const GERAIS = ["espessura", "gamma_unsat", "gamma_sat"];
+// campo: [rótulo, explicação, valor inicial]
+const CAMPOS = {
+  espessura: ["Espessura (m)", "Espessura da camada"], gamma_unsat: ["γ natural (kN/m³)", "Peso específico acima do nível d'água"], gamma_sat: ["γ saturado (kN/m³)", "Peso específico abaixo do nível d'água"],
+  E: ["E' (kPa)", "Módulo de elasticidade efetivo"], nu: ["Poisson ν'", "Coeficiente de Poisson efetivo", 0.3],
+  c: ["Coesão c' (kPa)", "Coesão efetiva"], phi: ["Atrito φ' (°)", "Ângulo de atrito efetivo"], psi: ["Dilatância ψ (°)", "Ângulo de dilatância", 0],
+  E50: ["E50,ref (kPa)", "Módulo secante do triaxial drenado a 50 % da ruptura, na tensão p_ref"], Eoed: ["Eoed,ref (kPa)", "Módulo edométrico tangente na tensão p_ref"], Eur: ["Eur,ref (kPa)", "Módulo de descarga e recarga na tensão p_ref"],
+  m: ["Expoente m", "Quanto a rigidez cresce com a tensão (0 a 1)", 0.5], nu_ur: ["Poisson ν_ur", "Poisson de descarga e recarga", 0.2], pref: ["p_ref (kPa)", "Tensão de referência dos módulos", 100],
+  G0: ["G0,ref (kPa)", "Módulo cisalhante a pequenas deformações, na tensão p_ref"], gamma07: ["Distorção γ0,7", "Distorção em que G cai para cerca de 70 % de G0", 0.0002],
+  lambda_mod: ["λ* (modificado)", "Índice de compressão modificado"], kappa_mod: ["κ* (modificado)", "Índice de expansão modificado"],
+  lambda: ["λ", "Inclinação da compressão virgem (e × ln p')"], kappa: ["κ", "Inclinação da descarga (e × ln p')"], M: ["M", "Inclinação da linha de estado crítico"], e_init: ["e inicial", "Índice de vazios inicial"], phi_inter: ["φ' interface (°)", "Atrito da interface; o PLAXIS não aceita zero neste modelo"],
+  OCR: ["OCR", "Razão de pré-adensamento (OCR); 1 = normalmente adensado", 1],
+};
+const CAMPOS_GRANDES = ["E", "E50", "Eoed", "Eur", "G0"];
+const POSITIVOS = ["espessura", "E", "E50", "Eoed", "Eur", "pref", "G0", "gamma07", "lambda_mod", "kappa_mod", "lambda", "kappa", "M", "e_init", "phi_inter"];
+const camposDe = c => [...GERAIS, ...MODELOS_SOLO[c.modelo || "MC"].campos];
+const inicial = (c, k) => k === "nu_ur" && c.modelo === "SS" ? 0.15 : CAMPOS[k][2] ?? null;
+const rot = k => CAMPOS[k][0].replace(/ \(.*\)$/, "");
+function camadaLimpa(c) { const o = { nome: c.nome, modelo: c.modelo || "MC", drenagem: c.drenagem || "D" }; for (const k of camposDe(c)) o[k] = c[k] ?? null; return o; }
+const CORES_SOLO = ["#d9b98a", "#e9d59b", "#b98f6b", "#c9c2b0", "#a9b8a2", "#d7a78f", "#9aa5b1", "#cbb7d0"];
+const SOLO_EXEMPLO = { nivel_agua: -3, camadas: [
+  { nome: "Argila arenosa", espessura: 6, gamma_unsat: 17, gamma_sat: 18, E: 15000, nu: 0.3, c: 10, phi: 25, psi: 0 },
+  { nome: "Areia compacta", espessura: 24, gamma_unsat: 18, gamma_sat: 20, E: 60000, nu: 0.3, c: 1, phi: 33, psi: 3 }] };
+const temNum = v => typeof v === "number" && isFinite(v);
+// "15.000" em campo de valor grande é quinze mil, não quinze
+function numSolo(k, t) { t = String(t).trim(); if (CAMPOS_GRANDES.includes(k) && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); const v = num(t); return isFinite(v) ? v : null; }
+function foraFaixa(k, v) {
+  if (POSITIVOS.includes(k) && v <= 0) return true;
+  if (k === "nu" || k === "nu_ur") return v < 0 || v >= 0.5;
+  if (k === "phi" || k === "phi_inter") return v < 0 || v > 60;
+  if (k === "m") return v < 0 || v > 1;
+  if (k === "OCR") return v < 1;
+  return v < 0;
+}
+function conferirSolo() {
+  const W = [], cs = S.solo.camadas;
+  if (!cs.length) return ["Solo não informado (aba Solo): o modelador não calcula sem as camadas."];
+  if (!temNum(S.solo.nivel_agua)) W.push("Falta a cota do nível d'água (aba Solo).");
+  else if (S.solo.nivel_agua > 0) W.push("Nível d'água acima do terreno (z positivo). Se era a profundidade, troque o sinal.");
+  cs.forEach((c, i) => {
+    const n = c.nome || "Camada " + (i + 1);
+    const ks = camposDe(c), mod = c.modelo || "MC";
+    const f = ks.filter(k => !temNum(c[k])).map(rot);
+    if (f.length) W.push(`Solo, ${n}: falta ${f.join(", ")}.`);
+    const r = ks.filter(k => temNum(c[k]) && foraFaixa(k, c[k])).map(rot);
+    if (r.length) W.push(`Solo, ${n}: valor fora da faixa em ${r.join(", ")}.`);
+    for (const k of ks) if (["E", "E50", "Eoed", "Eur", "G0"].includes(k) && temNum(c[k]) && c[k] > 0 && c[k] < 500) W.push(`Solo, ${n}: ${rot(k)} = ${fmt(c[k])} kPa é muito baixo; confira a unidade (1 MPa = 1000 kPa).`);
+    const par = (a, b) => ks.includes(a) && temNum(c[a]) && temNum(c[b]);
+    if (par("lambda_mod", "kappa_mod") && c.lambda_mod <= c.kappa_mod) W.push(`Solo, ${n}: λ* precisa ser maior que κ*.`);
+    if (par("lambda", "kappa") && c.lambda <= c.kappa) W.push(`Solo, ${n}: λ precisa ser maior que κ.`);
+    if (par("Eur", "E50")) {
+      if (c.Eur <= c.E50) W.push(`Solo, ${n}: Eur precisa ser maior que E50.`);
+      else if (c.Eur < 2 * c.E50) W.push(`Solo, ${n}: Eur menor que 2 × E50; o PLAXIS pode recusar.`);
+    }
+    if (mod === "HSsmall" && temNum(c.G0) && temNum(c.Eur) && temNum(c.nu_ur)) { const gur = c.Eur / (2 * (1 + c.nu_ur)); if (c.G0 <= gur) W.push(`Solo, ${n}: G0 precisa ser maior que Gur = Eur / 2(1 + ν_ur) = ${fmt(gur, 0)} kPa.`); }
+    if (temNum(c.gamma_unsat) && temNum(c.gamma_sat) && c.gamma_sat < c.gamma_unsat) W.push(`Solo, ${n}: γ saturado menor que o natural.`);
+  });
+  return W;
+}
+function renderSolo() {
+  $("soloNA").value = S.solo.nivel_agua ?? "";
+  $("camadas").innerHTML = S.solo.camadas.map((c, i) => `<div class="cam" data-i="${i}" style="--c:${CORES_SOLO[i % CORES_SOLO.length]}"><div class="top"><input data-k="nome" id="cam${i}_nome" aria-label="Nome da camada" placeholder="Nome da camada" value="${esc(c.nome || "")}"><button data-a="sobe" title="Subir">↑</button><button data-a="desce" title="Descer">↓</button><button data-a="apaga" title="Apagar camada">×</button></div><div class="grid2" style="margin-bottom:6px"><label class="f">Modelo constitutivo<select id="cam${i}_modelo" data-k="modelo">${Object.entries(MODELOS_SOLO).map(([k, m]) => `<option value="${k}"${(c.modelo || "MC") === k ? " selected" : ""}>${m.nome}</option>`).join("")}</select></label><label class="f">Drenagem<select id="cam${i}_drenagem" data-k="drenagem">${Object.entries(DRENAGENS).map(([k, t]) => `<option value="${k}"${(c.drenagem || "D") === k ? " selected" : ""}>${t}</option>`).join("")}</select></label></div><div class="grid3">${camposDe(c).map(k => `<label class="f" title="${esc(CAMPOS[k][1])}">${CAMPOS[k][0]}<input inputmode="decimal" id="cam${i}_${k}" data-k="${k}" class="${temNum(c[k]) ? "" : "falta"}" value="${temNum(c[k]) ? c[k] : ""}"></label>`).join("")}</div></div>`).join("");
+  renderPerfil();
+}
+function renderPerfil() {
+  const cs = S.solo.camadas.filter(c => temNum(c.espessura) && c.espessura > 0), sap = S.elementos;
+  if (!cs.length) { $("perfil").innerHTML = '<p class="note">Informe as espessuras para ver o perfil.</p>'; return; }
+  const soma = cs.reduce((a, c) => a + c.espessura, 0), dom = dominioSugerido();
+  const na = S.solo.nivel_agua, Hm = dom ? dom.profundidade : soma, h = 230, y = z => 8 + (-z / Hm) * (h - 16), w = 345;
+  let g = "", z = 0;
+  cs.forEach((c, i) => {
+    const ult = i === cs.length - 1, zb = ult ? -Hm : Math.max(z - c.espessura, -Hm);
+    if (z > -Hm) {
+      const j = S.solo.camadas.indexOf(c);
+      g += `<rect x="46" y="${y(z)}" width="${w - 48}" height="${y(zb) - y(z)}" fill="${CORES_SOLO[j % CORES_SOLO.length]}"/><text x="42" y="${y(z) + 4}" text-anchor="end">${fmt(z, 2)}</text>`;
+      if (y(zb) - y(z) > 14) g += `<text x="52" y="${y(z) + 13}" font-weight="600">${esc(c.nome || "Camada " + (j + 1))}</text>`;
+    }
+    z = zb;
+  });
+  g += `<text x="42" y="${y(-Hm)}" text-anchor="end">${fmt(-Hm, 2)}</text>`;
+  // uma sapata desenhada por geometria (cota, lado, espessura)
+  const tip = [...new Map(sap.map(e => [[e.cz, e.L, e.d].join(), e])).values()].slice(0, 5);
+  tip.forEach((e, i) => { const x = w - 36 - i * 34, a = y(Math.max(e.cz, -Hm)), t = Math.max(3, e.d / Hm * (h - 16)); g += `<rect x="${x}" y="${Math.max(2, a - t)}" width="28" height="${t}" fill="#fff" stroke="rgb(21,102,209)" stroke-width="1.5"/>`; });
+  if (temNum(na) && na <= 0 && -na <= Hm) g += `<line x1="46" x2="${w - 2}" y1="${y(na)}" y2="${y(na)}" stroke="rgb(21,102,209)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${46 + 110}" y="${y(na) - 3}" fill="rgb(21,102,209)">nível d'água ${fmt(na, 2)}</text>`;
+  $("perfil").innerHTML = `<svg viewBox="0 0 ${w} ${h}" font-size="10.5" fill="#14233b" role="img" aria-label="Perfil do solo com as sapatas">${g}</svg><p class="note">Cotas z em m. ${tip.length ? "Uma sapata para cada cota e tamanho diferentes, com a largura fora de escala." : ""}</p>`;
+}
+function mudouSolo() { renderPerfil(); renderExport(); save(); }
+
+/* ---------------- contrato v1 ---------------- */
+function contrato() {
+  const o = origemAtual(), dom = dominioSugerido();
+  const r = v => +(+v).toFixed(4);
+  const sapatas = [];
+  for (const e of S.elementos) {
+    sapatas.push({
+      nome: e.nome, x: r(e.x - o.x0), y: r(e.y - o.y0), x_global: r(e.x), y_global: r(e.y),
+      cz: r(e.cz), L: r(e.L), W: r(e.W), d: r(e.d), B: r(Math.min(e.L, e.W)), rot_graus: r(e.rot || 0),
+      cantos: cantosSapata(e).map(([x, y]) => [r(x - o.x0), r(y - o.y0)]),
+      carga_kN: r(e.carga || 0), grupo: e.grupo || ""
+    });
+  }
+  const d = dom ? { xmin: r(dom.xmin - o.x0), xmax: r(dom.xmax - o.x0), ymin: r(dom.ymin - o.y0), ymax: r(dom.ymax - o.y0), profundidade: r(dom.profundidade), folga_lateral: r(dom.margem) } : null;
+  return {
+    formato: "locacao-fundacoes-plaxis3d", versao: 1, gerado_em: new Date().toISOString(),
+    projeto: { nome: S.projeto.nome },
+    unidades: { comprimento: "m", forca: "kN", angulo: "graus" },
+    convencoes: {
+      z: "z = 0 na superficie do terreno; negativo para baixo (profundidade = -z)",
+      sapata: "cz = z do plano da sapata; L em x e W em y antes da rotacao; rot_graus anti-horario a partir de x; cantos ja rotacionados (coordenadas locais)",
+      coordenadas: "x, y locais = globais - origem_global"
+    },
+    origem_global: { x: r(o.x0), y: r(o.y0) },
+    dominio_sugerido: d,
+    sapatas, estacas: [],
+    ...(S.solo.camadas.length ? { solo: { nivel_agua: S.solo.nivel_agua, camadas: S.solo.camadas.map(camadaLimpa) } } : {}),
+    modelo_sapatas: { ...mod },
+    app: { padroes: S.padroes, origem: S.origem, dominio: S.dominio }
+  };
+}
+function carregarContrato(obj) {
+  if (!obj || obj.formato !== "locacao-fundacoes-plaxis3d") throw new Error("JSON não é um contrato de locação (campo formato).");
+  const og = obj.origem_global || { x: 0, y: 0 };
+  const els = [];
+  for (const s of obj.sapatas || []) els.push(ensureFields({ id: uid(), tipo: "sapata", nome: s.nome, x: isFinite(s.x_global) ? s.x_global : s.x + og.x, y: isFinite(s.y_global) ? s.y_global : s.y + og.y, L: s.L, W: s.W, d: s.d, cz: s.cz, rot: s.rot_graus || 0, carga: s.carga_kN || 0, grupo: s.grupo || "", fonte: "json" }));
+  const nEst = (obj.estacas || []).length;
+  if (nEst && !els.length) throw new Error("Este arquivo só tem estacas: abra no programa de estacas.");
+  pushHist();
+  S.elementos = els;
+  if (obj.app) { if (obj.app.padroes && obj.app.padroes.sapata) S.padroes = { sapata: { ...S.padroes.sapata, ...obj.app.padroes.sapata } }; if (obj.app.origem) S.origem = obj.app.origem; if (obj.app.dominio) S.dominio = obj.app.dominio; }
+  if (obj.projeto && obj.projeto.nome) S.projeto.nome = obj.projeto.nome;
+  // arquivo sem solo: limpa, para não misturar o solo de outra obra
+  S.solo = obj.solo ? { nivel_agua: obj.solo.nivel_agua ?? null, camadas: (obj.solo.camadas || []).map(c => ({ ...c })) } : { nivel_agua: null, camadas: [] };
+  const m = obj.modelo_sapatas || {};
+  mod = { ...PADRAO }; for (const k in PADRAO) if (m[k] !== undefined && m[k] !== null) mod[k] = m[k];
+  mostraModelo(); guardaModelo();
+  sel.clear(); loadDefaultsUI(); renderSolo(); refreshAll(); fit();
+  return els.length + (els.length === 1 ? " sapata carregada" : " sapatas carregadas") + (nEst ? `; ${nEst} estaca(s) do arquivo ficaram de fora` : "");
+}
+
+/* =====================================================================
+   DXF: leitura própria (sem biblioteca externa)
+   ===================================================================== */
+function parseDXF(text) {
+  const L = text.split(/\r\n|\r|\n/);
+  const pairs = [];
+  for (let i = 0; i + 1 < L.length; i += 2) { const c = parseInt(L[i], 10); if (isNaN(c)) { i -= 1; continue; } pairs.push([c, L[i + 1]]); }
+  const out = { header: {}, layers: {}, blocks: {}, entities: [] };
+  let i = 0;
+  const next = () => pairs[i++];
+  function readEntity(type, list) {
+    // lê pares até o próximo código 0
+    const e = { type, layer: "0", v: [] }; let cur = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const [c, val] = next();
+      switch (c) {
+        case 8: e.layer = val.trim(); break;
+        case 2: e.name = val.trim(); break;
+        case 1: e.text = (e.text || "") + val; break;
+        case 3: e.text = (e.text || "") + val; break;
+        case 10: cur = { x: +val, y: 0, b: 0 }; e.v.push(cur); break;
+        case 20: if (cur) cur.y = +val; break;
+        case 11: e.x2 = +val; break;
+        case 21: e.y2 = +val; break;
+        case 40: e.r = +val; break;
+        case 41: e.sx = +val; break;
+        case 42: if (type === "LWPOLYLINE" && cur) cur.b = +val; else e.sy = +val; break;
+        case 50: e.a1 = +val; break;
+        case 51: e.a2 = +val; break;
+        case 70: e.flags = parseInt(val, 10); break;
+        case 62: e.color = parseInt(val, 10); break;
+        case 210: e.ex = +val; break; case 220: e.ey = +val; break; case 230: e.ez = +val; break;
+      }
+    }
+    list.push(e);
+    return e;
+  }
+  function readEntities(list, endTag) {
+    let poly = null;
+    while (i < pairs.length) {
+      const [c, val] = pairs[i];
+      if (c !== 0) { i++; continue; }
+      const t = val.trim();
+      if (t === endTag || t === "ENDSEC") return t;
+      i++;
+      if (t === "VERTEX" && poly) { const tmp = []; const v = readEntity("VERTEX", tmp); if (v.v[0] && !(v.flags & 16)) poly.v.push({ x: v.v[0].x, y: v.v[0].y, b: v.sy || 0 }); continue; }
+      if (t === "SEQEND") { const tmp = []; readEntity("SEQEND", tmp); poly = null; continue; }
+      const e = readEntity(t, list);
+      if (t === "POLYLINE") { e.v = []; poly = e; }
+    }
+    return null;
+  }
+  while (i < pairs.length) {
+    const [c, val] = next();
+    if (c === 0 && val.trim() === "SECTION") {
+      const [, nm] = next(); const name = nm.trim();
+      if (name === "HEADER") {
+        let key = null;
+        while (i < pairs.length) { const [c2, v2] = next(); if (c2 === 0 && v2.trim() === "ENDSEC") break; if (c2 === 9) key = v2.trim(); else if (key && (c2 === 70 || c2 === 1)) { out.header[key] = v2.trim(); } }
+      } else if (name === "TABLES") {
+        let inLayer = false;
+        while (i < pairs.length) {
+          const [c2, v2] = next(); const t = v2.trim();
+          if (c2 === 0 && t === "ENDSEC") break;
+          if (c2 === 0) inLayer = (t === "LAYER");
+          else if (inLayer && c2 === 2) out.layers[t] = out.layers[t] || { color: 7 };
+          else if (inLayer && c2 === 62) { const ks = Object.keys(out.layers); if (ks.length) out.layers[ks[ks.length - 1]].color = Math.abs(parseInt(t, 10)); }
+        }
+      } else if (name === "BLOCKS") {
+        while (i < pairs.length) {
+          const [c2, v2] = pairs[i];
+          if (c2 === 0 && v2.trim() === "ENDSEC") { i++; break; }
+          if (c2 === 0 && v2.trim() === "BLOCK") {
+            i++; const tmp = []; const b = readEntity("BLOCK", tmp);
+            const blk = { name: b.name, base: b.v[0] || { x: 0, y: 0 }, ents: [] };
+            readEntities(blk.ents, "ENDBLK");
+            if (pairs[i] && pairs[i][1].trim() === "ENDBLK") { i++; const t2 = []; readEntity("ENDBLK", t2); }
+            if (blk.name) out.blocks[blk.name] = blk;
+            continue;
+          }
+          i++;
+        }
+      } else if (name === "ENTITIES") {
+        readEntities(out.entities, "ENDSEC"); if (pairs[i] && pairs[i][1].trim() === "ENDSEC") i++;
+      } else {
+        while (i < pairs.length) { const [c2, v2] = next(); if (c2 === 0 && v2.trim() === "ENDSEC") break; }
+      }
+    }
+  }
+  return out;
+}
+
+/* achata blocos (INSERT) em entidades simples, em metros */
+function flattenDXF(raw, unit) {
+  const flat = [];   // {k:'seg'|'circle'|'poly'|'text'|'pt', layer, ...}
+  const inserts = [];
+  function tf(T, x, y) { return [T.a * x + T.c * y + T.e, T.b * x + T.d * y + T.f]; }
+  function mul(A, B) { return { a: A.a * B.a + A.c * B.b, b: A.b * B.a + A.d * B.b, c: A.a * B.c + A.c * B.d, d: A.b * B.c + A.d * B.d, e: A.a * B.e + A.c * B.f + A.e, f: A.b * B.e + A.d * B.f + A.f }; }
+  const I0 = { a: unit, b: 0, c: 0, d: unit, e: 0, f: 0 };
+  function bulgePts(p1, p2, b, out) {
+    if (!b) return;
+    const th = 4 * Math.atan(b), dx = p2.x - p1.x, dy = p2.y - p1.y, ch = Math.hypot(dx, dy); if (ch < 1e-12) return;
+    const r = ch / (2 * Math.sin(th / 2)), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, h = r * Math.cos(th / 2);
+    const cx = mx - h * dy / ch, cy = my + h * dx / ch;
+    const a0 = Math.atan2(p1.y - cy, p1.x - cx), n = Math.max(4, Math.ceil(Math.abs(th) / (10 * deg)));
+    const R = Math.abs(r);
+    for (let k = 1; k < n; k++) { const a = a0 + th * k / n; out.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }); }
+  }
+  function walk(ents, T, layerIn, depth, insRef) {
+    if (depth > 10) return;
+    const sc = Math.sqrt(Math.abs(T.a * T.d - T.b * T.c));
+    const mir = (T.a * T.d - T.b * T.c) < 0;
+    for (const e of ents) {
+      let layer = e.layer; if (layer === "0" && layerIn) layer = layerIn;
+      const ocsFlip = (e.ez !== undefined && e.ez < 0); // extrusão (0,0,-1): espelha x
+      const P = (x, y) => tf(T, ocsFlip ? -x : x, y);
+      switch (e.type) {
+        case "LINE": if (e.v[0]) { const [x1, y1] = P(e.v[0].x, e.v[0].y), [x2, y2] = P(e.x2, e.y2); flat.push({ k: "seg", layer, pts: [[x1, y1], [x2, y2]], ins: insRef }); } break;
+        case "CIRCLE": if (e.v[0]) { const [x, y] = P(e.v[0].x, e.v[0].y); flat.push({ k: "circle", layer, x, y, r: e.r * sc, ins: insRef }); } break;
+        case "ARC": if (e.v[0]) {
+          let a1 = e.a1 || 0, a2 = e.a2 || 0; if (a2 < a1) a2 += 360;
+          const n = Math.max(6, Math.ceil((a2 - a1) / 8)), pts = [];
+          for (let k = 0; k <= n; k++) { const a = (a1 + (a2 - a1) * k / n) * deg; pts.push(P(e.v[0].x + e.r * Math.cos(a), e.v[0].y + e.r * Math.sin(a))); }
+          flat.push({ k: "poly", layer, pts, closed: false, ins: insRef });
+        } break;
+        case "LWPOLYLINE": case "POLYLINE": {
+          if (e.type === "POLYLINE" && (e.flags & (16 | 64))) break; // malhas 3D: ignorar
+          const vs = e.v; if (vs.length < 2) break;
+          const closed = !!(e.flags & 1);
+          const raw = [];
+          for (let k = 0; k < vs.length; k++) { raw.push(vs[k]); const nx = vs[(k + 1) % vs.length]; if (k < vs.length - 1 || closed) bulgePts(vs[k], nx, vs[k].b, raw); }
+          const hasBulge = vs.some(v => v.b);
+          const pts = raw.map(p => P(p.x, p.y));
+          flat.push({ k: "poly", layer, pts, closed, bulge: hasBulge, nv: vs.length, ins: insRef });
+        } break;
+        case "SPLINE": if (e.v.length > 1) flat.push({ k: "poly", layer, pts: e.v.map(p => P(p.x, p.y)), closed: !!(e.flags & 1), ins: insRef }); break;
+        case "POINT": if (e.v[0]) { const [x, y] = P(e.v[0].x, e.v[0].y); flat.push({ k: "pt", layer, x, y, ins: insRef }); } break;
+        case "TEXT": case "MTEXT": case "ATTRIB": if (e.v[0] && e.text) {
+          const [x, y] = P(e.v[0].x, e.v[0].y);
+          let t = e.text.replace(/\\[PpNn]/g, " ").replace(/\\[A-Za-z][^;\\]*;/g, "").replace(/\\[A-Za-z]/g, "").replace(/[{}]/g, "").replace(/%%[cC]/g, "Ø").replace(/%%[dD]/g, "°").replace(/%%[pP]/g, "±").trim();
+          let rot = e.a1 || 0;
+          if (e.type === "MTEXT") rot = (e.x2 !== undefined && (e.x2 || e.y2)) ? Math.atan2(e.y2 || 0, e.x2) / deg : (e.a1 || 0) / deg;
+          if (t) flat.push({ k: "text", layer, x, y, h: (e.r || 0.25) * sc, t, rot, ins: insRef });
+        } break;
+        case "INSERT": {
+          const b = raw.blocks[e.name]; if (!e.v[0]) break;
+          const sx = isFinite(e.sx) && e.sx ? e.sx : 1, sy = isFinite(e.sy) && e.sy ? e.sy : 1, a = (e.a1 || 0) * deg;
+          const ix = e.v[0].x;
+          const base = b ? b.base : { x: 0, y: 0 };
+          const M = { a: Math.cos(a) * sx, b: Math.sin(a) * sx, c: -Math.sin(a) * sy, d: Math.cos(a) * sy, e: 0, f: 0 };
+          M.e = ix - (M.a * base.x + M.c * base.y); M.f = e.v[0].y - (M.b * base.x + M.d * base.y);
+          const T2 = mul(T, ocsFlip ? mul({ a: -1, b: 0, c: 0, d: 1, e: 0, f: 0 }, M) : M);
+          const [px, py] = P(ix, e.v[0].y);
+          const ref = insRef || { id: inserts.length, name: e.name, layer, x: px, y: py };
+          if (!insRef) inserts.push(ref);
+          if (depth === 0) flat.push({ k: "ins", layer, x: px, y: py, name: e.name, ins: ref });
+          if (b) walk(b.ents, T2, layer, depth + 1, ref);
+        } break;
+      }
+    }
+  }
+  walk(raw.entities, I0, null, 0, null);
+  return { flat, inserts };
+}
+
+const ACI = { 1: "#d62728", 2: "#c9a400", 3: "#2ca02c", 4: "#17a3b8", 5: "#1f4fd6", 6: "#b02ab0", 7: "#3b4252", 8: "#808080", 9: "#a0a0a0" };
+const ROLE_NAMES = { fundo: "só desenho", sapatas: "Sapatas (retângulos)", pontos: "Pontos (blocos)", rotulos: "Rótulos (textos)", oculto: "ocultar" };
+function guessRole(name) {
+  const n = name.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/SAPAT|FOOT/.test(n)) return "sapatas";
+  if (/TEXT|TXT|NOME|ROTUL|LABEL|IDENT/.test(n)) return "rotulos";
+  if (/COTA|DIM|HACH|HATCH|DEFPOINT/.test(n)) return "oculto";
+  return "fundo";
+}
+function guessUnit(raw) {
+  const u = parseInt(raw.header["$INSUNITS"] || "0", 10);
+  const map = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
+  if (map[u]) return { unit: map[u], fonte: "cabeçalho do DXF ($INSUNITS = " + u + ")" };
+  // heurística pelo raio típico dos círculos
+  const rs = [];
+  const scan = ents => { for (const e of ents) if (e.type === "CIRCLE" && e.r > 0) rs.push(e.r); };
+  scan(raw.entities); for (const b of Object.values(raw.blocks)) scan(b.ents);
+  if (rs.length) {
+    rs.sort((a, b) => a - b); const med = rs[Math.floor(rs.length / 2)];
+    if (med > 60) return { unit: 0.001, fonte: "palpite: raio típico dos círculos ≈ " + fmt(med, 1) + " (milímetros?)" };
+    if (med > 6) return { unit: 0.01, fonte: "palpite: raio típico dos círculos ≈ " + fmt(med, 1) + " (centímetros?)" };
+    return { unit: 1, fonte: "palpite: raio típico dos círculos ≈ " + fmt(med, 2) + " (metros?)" };
+  }
+  return { unit: 1, fonte: "sem unidade no arquivo; confira" };
+}
+function buildDXF(raw, unit) {
+  const { flat, inserts } = flattenDXF(raw, unit);
+  const counts = {};
+  for (const f of flat) { counts[f.layer] = counts[f.layer] || { n: 0, circ: 0, rect: 0, ins: 0, txt: 0 }; const c = counts[f.layer]; c.n++; if (f.k === "circle") c.circ++; if (f.k === "poly" && isRect(f)) c.rect++; if (f.k === "ins") c.ins++; if (f.k === "text") c.txt++; }
+  const layers = Object.keys(counts).sort((a, b) => a.localeCompare(b, "pt"));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const addExt = (x, y) => { if (!isFinite(x) || !isFinite(y)) return; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  for (const f of flat) { if (f.pts) for (const p of f.pts) addExt(p[0], p[1]); else if (f.k === "circle") { addExt(f.x - f.r, f.y - f.r); addExt(f.x + f.r, f.y + f.r); } else addExt(f.x, f.y); }
+  return { flat, inserts, counts, layers, ext: isFinite(x0) ? { x0, y0, x1, y1 } : null };
+}
+function isRect(f) {
+  if (f.k !== "poly" || f.bulge) return false;
+  let p = f.pts.slice();
+  if (p.length >= 2) { const a = p[0], b = p[p.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6 * (1 + Math.abs(a[0]))) p.pop(); }
+  if (!f.closed && f.pts.length !== 5) return false;
+  // remove vértices colineares
+  const q = [];
+  for (let k = 0; k < p.length; k++) {
+    const A = p[(k - 1 + p.length) % p.length], B = p[k], C = p[(k + 1) % p.length];
+    const cr = (B[0] - A[0]) * (C[1] - B[1]) - (B[1] - A[1]) * (C[0] - B[0]);
+    const l = Math.hypot(B[0] - A[0], B[1] - A[1]) * Math.hypot(C[0] - B[0], C[1] - B[1]);
+    if (l > 0 && Math.abs(cr) / l > 1e-4) q.push(B);
+  }
+  if (q.length !== 4) return false;
+  for (let k = 0; k < 4; k++) {
+    const A = q[k], B = q[(k + 1) % 4], C = q[(k + 2) % 4];
+    const u = [B[0] - A[0], B[1] - A[1]], v = [C[0] - B[0], C[1] - B[1]];
+    const c = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v));
+    if (Math.abs(c) > Math.sin(2 * deg)) return false;
+  }
+  f._rect = q; return true;
+}
+function rectParams(q) {
+  const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+  const e1 = [q[1][0] - q[0][0], q[1][1] - q[0][1]], e2 = [q[2][0] - q[1][0], q[2][1] - q[1][1]];
+  let l1 = Math.hypot(...e1), l2 = Math.hypot(...e2);
+  let a = Math.atan2(e1[1], e1[0]) / deg; // ângulo do lado 1
+  // normaliza: rotação em (-45, 45]; L acompanha o eixo mais próximo de x
+  let rot = ((a % 90) + 90) % 90; if (rot > 45) rot -= 90;
+  const dAng = Math.abs(((a - rot) % 180 + 180) % 180); // 0 → lado1 ~ x; 90 → lado1 ~ y
+  let L = l1, W = l2; if (Math.abs(dAng - 90) < 1) { L = l2; W = l1; }
+  rot = Math.round(rot * 1000) / 1000;
+  return { x: cx, y: cy, L, W, rot };
+}
+function pointInPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
+
+function detectar() {
+  if (!dxf) return;
+  const roles = dxf.roles;
+  const novos = [];
+  const tol = 0.01; // 1 cm
+  // sapatas: retângulos fechados
+  const rects = dxf.flat.filter(f => f.k === "poly" && roles[f.layer] === "sapatas" && isRect(f)).map(f => ({ f, p: rectParams(f._rect), area: 0 }));
+  for (const r of rects) r.area = r.p.L * r.p.W;
+  rects.sort((a, b) => b.area - a.area);
+  const keep = [];
+  for (const r of rects) {
+    if (keep.some(k => pointInPoly(r.p.x, r.p.y, k.f._rect) && k.area > r.area * 1.0001)) continue; // dentro de outro maior (pilar)
+    if (keep.some(k => Math.hypot(k.p.x - r.p.x, k.p.y - r.p.y) < tol && Math.abs(k.area - r.area) < 1e-6)) continue; // duplicado
+    keep.push(r);
+    novos.push(novaSapata(r.p.x, r.p.y, { L: r.p.L, W: r.p.W, rot: r.p.rot, fonte: "dxf", nome: "?" }));
+  }
+  // pontos: inserts e POINT
+  for (const f of dxf.flat) {
+    if ((f.k === "ins" || f.k === "pt") && roles[f.layer] === "pontos") {
+      if (novos.some(n => Math.hypot(n.x - f.x, n.y - f.y) < tol)) continue;
+      novos.push(novaSapata(f.x, f.y, { fonte: "dxf", nome: "?" }));
+    }
+  }
+  // nomes pelos rótulos
+  const txts = dxf.flat.filter(f => f.k === "text" && roles[f.layer] === "rotulos");
+  const usados = new Set();
+  let nomeados = 0;
+  // ordena candidatos (elemento, texto) por distância e atribui de forma gulosa
+  const cand = [];
+  for (let i = 0; i < novos.length; i++) {
+    const e = novos[i], R = raioEnvolvente(e), lim = Math.max(3 * R, 1.0);
+    for (let j = 0; j < txts.length; j++) { const t = txts[j], d = Math.hypot(t.x - e.x, t.y - e.y); if (d <= lim) cand.push([d / lim, i, j]); }
+  }
+  cand.sort((a, b) => a[0] - b[0]);
+  const feito = new Set();
+  for (const [, i, j] of cand) { if (feito.has(i) || usados.has(j)) continue; novos[i].nome = txts[j].t.split(/\s+/)[0].slice(0, 24); feito.add(i); usados.add(j); nomeados++; }
+  // ordena por posição (de cima para baixo, esquerda para direita) para numerar
+  novos.sort((a, b) => (Math.round(b.y * 2) - Math.round(a.y * 2)) || (a.x - b.x));
+  pushHist();
+  if ($("dxfReplace").value === "1") S.elementos = S.elementos.filter(e => e.fonte !== "dxf");
+  for (const e of novos) { if (e.nome === "?") e.nome = nextName(); S.elementos.push(e); }
+  sel = new Set(novos.map(e => e.id));
+  refreshAll();
+  $("dxfResult").innerHTML = `<b>${novos.length}</b> sapata${novos.length === 1 ? "" : "s"} detectada${novos.length === 1 ? "" : "s"}` + (txts.length ? `; ${nomeados} nomeadas pelos rótulos.` : ".") + (novos.length ? " Ficaram selecionadas; confira as dimensões na tabela." : " Confira os papéis das camadas e a unidade.");
+  toast(`${novos.length} sapata(s) detectada(s) no DXF`);
+}
+
+/* caminhos (Path2D) e pontos de captura do DXF */
+function prepDXFRender() {
+  if (!dxf) return;
+  dxf.paths = {}; const snaps = [];
+  const rx = dxf.ext ? Math.round((dxf.ext.x0 + dxf.ext.x1) / 2) : 0, ry = dxf.ext ? Math.round((dxf.ext.y0 + dxf.ext.y1) / 2) : 0;
+  dxf.ref = [rx, ry];
+  for (const f of dxf.flat) {
+    const role = dxf.roles[f.layer]; if (role === "oculto") continue;
+    const P = dxf.paths[f.layer] || (dxf.paths[f.layer] = new Path2D());
+    if (f.k === "seg" || f.k === "poly") {
+      P.moveTo(f.pts[0][0] - rx, f.pts[0][1] - ry); for (let k = 1; k < f.pts.length; k++) P.lineTo(f.pts[k][0] - rx, f.pts[k][1] - ry); if (f.closed) P.closePath();
+      if (f.k === "seg") { snaps.push([f.pts[0][0], f.pts[0][1], "extremidade"], [f.pts[1][0], f.pts[1][1], "extremidade"]); }
+      else { if (f.pts.length <= 64) for (const p of f.pts) snaps.push([p[0], p[1], "vértice"]); if (isRect(f)) { const r = rectParams(f._rect); snaps.push([r.x, r.y, "centro do retângulo"]); } }
+    } else if (f.k === "circle") { P.moveTo(f.x + f.r - rx, f.y - ry); P.arc(f.x - rx, f.y - ry, f.r, 0, 2 * Math.PI); snaps.push([f.x, f.y, "centro do círculo"]); }
+    else if (f.k === "ins") snaps.push([f.x, f.y, "inserção de bloco"]);
+    else if (f.k === "pt") snaps.push([f.x, f.y, "ponto"]);
+  }
+  // índice espacial simples
+  const ext = dxf.ext; const span = ext ? Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0, 1) : 1;
+  const cs = span / 200; const g = new Map();
+  for (const s of snaps) { const k = Math.floor(s[0] / cs) + "," + Math.floor(s[1] / cs); if (!g.has(k)) g.set(k, []); g.get(k).push(s); }
+  dxf.snapIdx = { g, cs };
+  dxf.texts = dxf.flat.filter(f => f.k === "text" && dxf.roles[f.layer] !== "oculto");
+}
+function snapDXF(x, y, radW) {
+  if (!dxf || !dxf.snapIdx || !$("snapDxf").checked || $("dxfShow").value === "0") return null;
+  const { g, cs } = dxf.snapIdx, r = Math.ceil(radW / cs);
+  const gx = Math.floor(x / cs), gy = Math.floor(y / cs);
+  let best = null, bd = radW;
+  const prio = { "centro do círculo": 0, "centro do retângulo": 0, "inserção de bloco": 0.15, "ponto": 0.15, "vértice": 0.4, "extremidade": 0.4 };
+  if (r > 40) return null;
+  for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const s of (g.get((gx + i) + "," + (gy + j)) || [])) {
+    const d = Math.hypot(s[0] - x, s[1] - y) * (1 + prio[s[2]]); if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
+/* =====================================================================
+   Desenho no canvas
+   ===================================================================== */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  const r = $("stage").getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw();
+}
+const toScr = (x, y) => [(x - view.cx) * view.scale + W / 2, H / 2 - (y - view.cy) * view.scale];
+const toW = (sx, sy) => [(sx - W / 2) / view.scale + view.cx, (H / 2 - sy) / view.scale + view.cy];
+let hover = null, ghost = null, boxSel = null, snapInfo = null;
+let raf = 0;
+function draw() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+function niceStep(px) { const w = px / view.scale; const p = Math.pow(10, Math.floor(Math.log10(w))); for (const m of [1, 2, 5, 10]) if (m * p >= w) return m * p; return 10 * p; }
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  // grade
+  const st = niceStep(60), [wx0, wy1] = toW(0, 0), [wx1, wy0] = toW(W, H);
+  ctx.lineWidth = 1;
+  for (const [step, col] of [[st / 5, "rgba(21,102,209,0.045)"], [st, "rgba(21,102,209,0.11)"]]) {
+    if (step * view.scale < 6) continue;
+    ctx.strokeStyle = col; ctx.beginPath();
+    for (let x = Math.ceil(wx0 / step) * step; x <= wx1; x += step) { const sx = Math.round(toScr(x, 0)[0]) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+    for (let y = Math.ceil(wy0 / step) * step; y <= wy1; y += step) { const sy = Math.round(toScr(0, y)[1]) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    ctx.stroke();
+  }
+  // escala gráfica
+  ctx.fillStyle = "#5a6f8c"; ctx.font = "11px " + getComputedStyle(document.body).fontFamily;
+  const sbPx = st * view.scale; ctx.fillRect(14, H - 40, sbPx, 3); ctx.fillText(fmt(st, 3) + " m", 14, H - 46);
+
+  // DXF
+  if (dxf && dxf.paths && $("dxfShow").value !== "0") {
+    const [rx, ry] = dxf.ref || [0, 0];
+    ctx.save(); ctx.setTransform(dpr * view.scale, 0, 0, -dpr * view.scale, dpr * (W / 2 - (view.cx - rx) * view.scale), dpr * (H / 2 + (view.cy - ry) * view.scale));
+    ctx.lineWidth = 1 / view.scale;
+    for (const ly in dxf.paths) {
+      const role = dxf.roles[ly];
+      const col = (dxf.raw.layers[ly] && ACI[dxf.raw.layers[ly].color]) || "#3b4252";
+      ctx.strokeStyle = role === "fundo" ? "rgba(70,80,100,0.45)" : col;
+      ctx.globalAlpha = role === "fundo" ? 1 : 0.9;
+      ctx.stroke(dxf.paths[ly]);
+    }
+    ctx.restore();
+    // textos (só quando legíveis)
+    if (dxf.texts && dxf.texts.length < 6000) {
+      ctx.fillStyle = "rgba(60,70,90,0.75)";
+      for (const t of dxf.texts) {
+        const hp = t.h * view.scale; if (hp < 6) continue;
+        const [sx, sy] = toScr(t.x, t.y); if (sx < -200 || sx > W + 200 || sy < -50 || sy > H + 50) continue;
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-t.rot * deg); ctx.font = Math.min(hp, 40) + "px sans-serif"; ctx.fillText(t.t, 0, 0); ctx.restore();
+      }
+    }
+  }
+  // domínio sugerido
+  const dom = dominioSugerido();
+  if (dom) {
+    const [a, b] = toScr(dom.xmin, dom.ymax), [c, d] = toScr(dom.xmax, dom.ymin);
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = "#8a4fd0"; ctx.lineWidth = 1.2; ctx.strokeRect(a, b, c - a, d - b); ctx.setLineDash([]);
+    ctx.fillStyle = "#8a4fd0"; ctx.fillText("domínio sugerido", a + 4, b + 13);
+  }
+  // origem local
+  const o = origemAtual(); { const [ox, oy] = toScr(o.x0, o.y0); if (ox > -20 && ox < W + 20 && oy > -20 && oy < H + 20) {
+    ctx.strokeStyle = "#b3261e"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + 34, oy); ctx.moveTo(ox, oy); ctx.lineTo(ox, oy - 34); ctx.stroke();
+    ctx.fillStyle = "#b3261e"; ctx.fillText("x", ox + 37, oy + 4); ctx.fillText("y", ox - 3, oy - 38); ctx.fillText("0 local", ox + 4, oy + 14); } }
+
+  // elementos
+  const showLbl = view.scale > 6;
+  for (const e of S.elementos) drawEl(e, sel.has(e.id), hover === e.id, showLbl);
+  if (ghost) { ctx.globalAlpha = 0.5; drawEl(ghost, false, false, false); ctx.globalAlpha = 1; }
+  // captura
+  if (snapInfo) { const [sx, sy] = toScr(snapInfo[0], snapInfo[1]); ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 1.6; ctx.strokeRect(sx - 6, sy - 6, 12, 12); }
+  // seleção por janela
+  if (boxSel) { ctx.fillStyle = "rgba(21,102,209,0.08)"; ctx.strokeStyle = "rgb(21,102,209)"; ctx.lineWidth = 1; const x = Math.min(boxSel.x0, boxSel.x1), y = Math.min(boxSel.y0, boxSel.y1); ctx.fillRect(x, y, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0)); ctx.strokeRect(x + .5, y + .5, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0)); }
+  $("empty").style.display = (S.elementos.length || dxf) ? "none" : "grid";
+}
+function drawEl(e, isSel, isHov, lbl) {
+  const blue = "rgb(21,102,209)";
+  {
+    const pts = cantosSapata(e).map(p => toScr(p[0], p[1]));
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < 4; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath();
+    ctx.fillStyle = isSel ? "rgba(21,102,209,0.45)" : "rgba(21,102,209,0.22)"; ctx.fill();
+    ctx.strokeStyle = blue; ctx.lineWidth = isSel ? 2.4 : (isHov ? 2 : 1.3); ctx.stroke();
+  }
+  const [sx, sy] = toScr(e.x, e.y);
+  ctx.fillStyle = blue; ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, 2 * Math.PI); ctx.fill();
+  if (lbl && (S.elementos.length < 800 || view.scale > 25)) {
+    ctx.font = "600 11px " + getComputedStyle(document.body).fontFamily; ctx.fillStyle = "#14233b";
+    const off = 3;
+    ctx.fillText(e.nome, sx + off, sy - off);
+  }
+}
+
+/* ---------------- interação ---------------- */
+let drag = null, spaceDown = false, lastMouse = null;
+function hitTest(x, y) {
+  for (let k = S.elementos.length - 1; k >= 0; k--) {
+    const e = S.elementos[k];
+    if (pointInPoly(x, y, cantosSapata(e))) return e;
+  }
+  return null;
+}
+function snapped(x, y, excludeIds) {
+  snapInfo = null;
+  const s = snapDXF(x, y, 12 / view.scale);
+  if (s) { snapInfo = s; return [s[0], s[1], s[2]]; }
+  if ($("snapGrid").checked) { const g = +$("gridStep").value || 0; if (g > 0) return [Math.round(x / g) * g, Math.round(y / g) * g, null]; }
+  return [x, y, null];
+}
+function mousePos(ev) { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+cv.addEventListener("contextmenu", ev => ev.preventDefault());
+cv.addEventListener("mousedown", ev => {
+  const [sx, sy] = mousePos(ev), [wx, wy] = toW(sx, sy);
+  if (ev.button === 1 || ev.button === 2 || spaceDown) { drag = { kind: "pan", sx, sy, cx: view.cx, cy: view.cy }; cv.style.cursor = "grabbing"; ev.preventDefault(); return; }
+  if (ev.button !== 0) return;
+  if (mode === "sapata") {
+    const [x, y] = snapped(wx, wy);
+    pushHist(); const e = novaSapata(x, y); S.elementos.push(e); sel = new Set([e.id]); refreshAll(); return;
+  }
+  const h = hitTest(wx, wy);
+  if (h) {
+    if (ev.shiftKey || ev.ctrlKey) { sel.has(h.id) ? sel.delete(h.id) : sel.add(h.id); refreshAll(); return; }
+    if (!sel.has(h.id)) sel = new Set([h.id]);
+    drag = { kind: "move", wx, wy, ref: h, orig: S.elementos.filter(e => sel.has(e.id)).map(e => [e, e.x, e.y]), moved: false, snap0: hist.length };
+    refreshAll(false);
+  } else {
+    if (!ev.shiftKey && !ev.ctrlKey) sel.clear();
+    drag = { kind: "box", add: ev.shiftKey || ev.ctrlKey, base: new Set(sel) }; boxSel = { x0: sx, y0: sy, x1: sx, y1: sy };
+    refreshAll(false);
+  }
+});
+window.addEventListener("mousemove", ev => {
+  const [sx, sy] = mousePos(ev), [wx, wy] = toW(sx, sy); lastMouse = [sx, sy];
+  const o = origemAtual();
+  $("stX").textContent = fmt(wx, 3); $("stY").textContent = fmt(wy, 3); $("stL").textContent = fmt(wx - o.x0, 2) + " ; " + fmt(wy - o.y0, 2);
+  if (!drag) {
+    if (ev.target !== cv) return;
+    if (mode === "sapata") { const [x, y, k] = snapped(wx, wy); ghost = novaSapata(x, y, { nome: "·" }); $("stSnap").textContent = k ? "captura: " + k : ""; }
+    else { ghost = null; snapInfo = null; const h = hitTest(wx, wy); const hid = h ? h.id : null; if (hid !== hover) { hover = hid; } cv.style.cursor = h ? "move" : (spaceDown ? "grab" : "default"); $("stSnap").textContent = h ? h.nome : ""; }
+    draw(); return;
+  }
+  if (drag.kind === "pan") { view.cx = drag.cx - (sx - drag.sx) / view.scale; view.cy = drag.cy + (sy - drag.sy) / view.scale; draw(); return; }
+  if (drag.kind === "move") {
+    // o elemento de referência segue a captura; os demais acompanham
+    const ref = drag.orig.find(r => r[0] === drag.ref);
+    const tx = ref[1] + (wx - drag.wx), ty = ref[2] + (wy - drag.wy);
+    const [nx, ny, k] = snapped(tx, ty);
+    const dx = nx - ref[1], dy = ny - ref[2];
+    if (!drag.moved && Math.hypot(sx - toScr(drag.wx, drag.wy)[0], sy - toScr(drag.wx, drag.wy)[1]) < 3) return;
+    if (!drag.moved) { pushHist(); drag.moved = true; }
+    for (const [e, x0, y0] of drag.orig) { e.x = x0 + dx; e.y = y0 + dy; }
+    $("stSnap").textContent = k ? "captura: " + k : "";
+    draw(); return;
+  }
+  if (drag.kind === "box") {
+    boxSel.x1 = sx; boxSel.y1 = sy;
+    const [ax, ay] = toW(Math.min(boxSel.x0, sx), Math.max(boxSel.y0, sy)), [bx, by] = toW(Math.max(boxSel.x0, sx), Math.min(boxSel.y0, sy));
+    sel = new Set(drag.base);
+    for (const e of S.elementos) if (e.x >= ax && e.x <= bx && e.y >= ay && e.y <= by) sel.add(e.id);
+    draw(); updateSelStatus(); return;
+  }
+});
+window.addEventListener("mouseup", () => {
+  if (!drag) return;
+  const k = drag.kind; drag = null; boxSel = null; snapInfo = null; cv.style.cursor = "";
+  if (k === "move" || k === "box") refreshAll(); else draw();
+});
+cv.addEventListener("mouseleave", () => { ghost = null; hover = null; snapInfo = null; draw(); });
+cv.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const [sx, sy] = mousePos(ev), [wx, wy] = toW(sx, sy);
+  const f = Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015));
+  view.scale = Math.min(5e4, Math.max(1e-4, view.scale * f));
+  const [wx2, wy2] = toW(sx, sy); view.cx += wx - wx2; view.cy += wy - wy2; draw();
+}, { passive: false });
+cv.addEventListener("dblclick", ev => {
+  const [sx, sy] = mousePos(ev), [wx, wy] = toW(sx, sy), h = hitTest(wx, wy);
+  if (h) { const row = document.querySelector(`tr[data-id="${h.id}"] td.nm input`); if (row) { row.focus(); row.select(); row.scrollIntoView({ block: "nearest" }); } }
+});
+function setMode(m) { mode = m; document.querySelectorAll(".tool[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === m)); ghost = null; cv.style.cursor = m === "sel" ? "default" : "crosshair"; draw(); }
+document.querySelectorAll(".tool[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+function inField(ev) { const t = ev.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"); }
+window.addEventListener("keydown", ev => {
+  if (!$("res").hidden) { if (ev.key === "Escape") { $("res").hidden = true; resize(); } return; }   // resultados na frente: atalhos da planta desligados
+  if (inField(ev)) { if (ev.key === "Escape") ev.target.blur(); return; }
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k === "y") { ev.preventDefault(); redo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k === "a") { ev.preventDefault(); sel = new Set(S.elementos.map(e => e.id)); refreshAll(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (k === " ") { spaceDown = true; cv.style.cursor = "grab"; ev.preventDefault(); return; }
+  if (k === "v" || k === "escape") { setMode("sel"); if (k === "escape") { sel.clear(); refreshAll(); } return; }
+  if (k === "s") return setMode("sapata");
+  if (k === "f") return fit();
+  if (k === "delete" || k === "backspace") { delSel(); ev.preventDefault(); return; }
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] };
+  if (arrows[k] && sel.size) { ev.preventDefault(); const g = (+$("gridStep").value || 0.05) * (ev.shiftKey ? 10 : 1); pushHist(); for (const e of S.elementos) if (sel.has(e.id)) { e.x += arrows[k][0] * g; e.y += arrows[k][1] * g; } refreshAll(); }
+});
+window.addEventListener("keyup", ev => { if (ev.key === " ") { spaceDown = false; cv.style.cursor = ""; } });
+function delSel() { if (!sel.size) return; pushHist(); S.elementos = S.elementos.filter(e => !sel.has(e.id)); sel.clear(); refreshAll(); }
+function fit() {
+  let b = bbox(S.elementos);
+  if (dxf && dxf.ext && $("dxfShow").value !== "0") { const e = dxf.ext; b = b ? { x0: Math.min(b.x0, e.x0), y0: Math.min(b.y0, e.y0), x1: Math.max(b.x1, e.x1), y1: Math.max(b.y1, e.y1) } : { ...e }; }
+  const dom = dominioSugerido(); if (dom && b) b = { x0: Math.min(b.x0, dom.xmin), y0: Math.min(b.y0, dom.ymin), x1: Math.max(b.x1, dom.xmax), y1: Math.max(b.y1, dom.ymax) };
+  if (!b) { view.cx = 0; view.cy = 0; view.scale = 40; draw(); return; }
+  const w = Math.max(b.x1 - b.x0, 1), h = Math.max(b.y1 - b.y0, 1);
+  view.cx = (b.x0 + b.x1) / 2; view.cy = (b.y0 + b.y1) / 2; view.scale = Math.min((W - 60) / w, (H - 70) / h); draw();
+}
+function fitDXF() { if (!dxf || !dxf.ext) return; const b = dxf.ext; const w = Math.max(b.x1 - b.x0, 1e-3), h = Math.max(b.y1 - b.y0, 1e-3); view.cx = (b.x0 + b.x1) / 2; view.cy = (b.y0 + b.y1) / 2; view.scale = Math.min((W - 60) / w, (H - 70) / h); draw(); }
+
+/* ---------------- tabela ---------------- */
+const COLS = [{ k: "cz" }, { k: "L", pos: true }, { k: "W", pos: true }, { k: "d", pos: true }, { k: "rot" }, { k: "carga" }];
+function renderTable() {
+  const f = $("tFilter").value.trim().toLowerCase();
+  const list = S.elementos.filter(e => !f || (e.nome || "").toLowerCase().includes(f) || (e.grupo || "").toLowerCase().includes(f));
+  const MAX = 1500;
+  const rows = [];
+  for (const e of list.slice(0, MAX)) {
+    const cor = "rgb(21,102,209)";
+    let h = `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}"><td><span class="tag" style="background:${cor}"></span></td>`;
+    h += `<td class="nm"><input data-f="nome" value="${esc(e.nome)}"></td>`;
+    h += `<td><input data-f="x" value="${fmt(e.x, 3)}"></td><td><input data-f="y" value="${fmt(e.y, 3)}"></td>`;
+    for (const c of COLS) h += `<td><input data-f="${c.k}" value="${fmt(e[c.k], 3)}"></td>`;
+    h += `<td><input data-f="grupo" value="${esc(e.grupo || "")}" style="font-family:var(--sans)"></td><td><button class="xbtn" data-del="1" title="Apagar">×</button></td></tr>`;
+    rows.push(h);
+  }
+  $("tbody").innerHTML = rows.join("") + (list.length > MAX ? `<tr><td colspan="12" class="note" style="padding:8px">Mostrando ${MAX} de ${list.length}; use o filtro.</td></tr>` : "");
+  const n = S.elementos.length, txt = `${n} sapata${n === 1 ? "" : "s"}`;
+  $("tCount").textContent = txt + (sel.size ? ` · ${sel.size} selecionada${sel.size === 1 ? "" : "s"}` : "");
+  $("pillCount").textContent = txt;
+}
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
+$("tbody").addEventListener("change", ev => {
+  const tr = ev.target.closest("tr"); if (!tr) return; const e = S.elementos.find(x => x.id === tr.dataset.id); if (!e) return;
+  const f = ev.target.dataset.f, val = ev.target.value;
+  pushHist();
+  if (f === "nome") e.nome = val.trim();
+  else if (f === "grupo") e.grupo = val.trim();
+  else if (f === "x" || f === "y") { const v = num(val); if (isFinite(v)) e[f] = v; }
+  else { const c = COLS.find(c => c.k === f); const v = num(val); if (c && isFinite(v) && (!c.pos || v > 0)) e[f] = v; }
+  refreshAll();
+});
+$("tbody").addEventListener("click", ev => {
+  const tr = ev.target.closest("tr"); if (!tr || !tr.dataset.id) return;
+  if (ev.target.dataset.del) { pushHist(); S.elementos = S.elementos.filter(x => x.id !== tr.dataset.id); sel.delete(tr.dataset.id); refreshAll(); return; }
+  if (ev.target.tagName === "TD" || ev.target.classList.contains("tag")) { if (ev.shiftKey || ev.ctrlKey) { sel.has(tr.dataset.id) ? sel.delete(tr.dataset.id) : sel.add(tr.dataset.id); } else sel = new Set([tr.dataset.id]); refreshAll(); }
+});
+$("tbody").addEventListener("focusin", ev => {
+  const tr = ev.target.closest("tr"); if (!tr || !tr.dataset.id) return;
+  if (!sel.has(tr.dataset.id) || sel.size > 1) { sel = new Set([tr.dataset.id]); document.querySelectorAll("#tbody tr.sel").forEach(r => r.classList.remove("sel")); tr.classList.add("sel"); draw(); updateSelStatus(); }
+});
+$("tFilter").oninput = renderTable;
+
+/* ---------------- colar coordenadas ---------------- */
+const ALIAS = {
+  nome: ["nome", "id", "elemento", "pilar", "name", "identificacao", "ident"], tipo: ["tipo", "type"],
+  x: ["x", "e", "este", "leste", "easting", "coordx", "x(m)"], y: ["y", "n", "norte", "northing", "coordy", "y(m)"],
+  L: ["l", "lx", "lado_x", "comprimento_sapata"], W: ["w", "ly", "lado_y", "largura"], d: ["d", "esp", "espessura", "h", "altura"],
+  cz: ["cz", "z", "cota", "cota_assentamento"], Df: ["df", "profundidade", "prof"], rot: ["rot", "angulo", "rotacao", "ang"],
+  D: ["diam", "diametro", "phi", "dest", "d_estaca", "ø"], comp: ["comp", "comprimento", "l_estaca", "lest"], ztopo: ["ztopo", "z_topo", "arrasamento", "cota_arrasamento"],
+  carga: ["carga", "p", "fz", "carga_kn", "nk", "n_k"], grupo: ["grupo", "bloco", "group"]
+};
+function normH(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "_").replace(/\(.*?\)/g, "").replace(/_+$/, "").trim(); }
+function importarColado(txt) {
+  const lines = txt.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return { n: 0, erros: ["Nada colado."] };
+  const delim = lines[0].includes("\t") ? "\t" : (lines[0].includes(";") ? ";" : ",");
+  const split = l => l.split(delim).map(s => s.trim().replace(/^"|"$/g, ""));
+  const first = split(lines[0]);
+  const isHeader = first.some(c => c && !isFinite(num(c)) && Object.values(ALIAS).some(a => a.includes(normH(c)) || normH(c) === "d" || normH(c) === "l" || normH(c) === "w"));
+  let map = {};
+  if (isHeader) {
+    first.forEach((c, idx) => {
+      const raw = c.trim(), h = normH(raw);
+      // D maiúsculo (diâmetro) × d minúsculo (espessura); L/W
+      if (raw === "D" || raw === "D (m)") { map.D = idx; return; }
+      for (const k in ALIAS) if (ALIAS[k].includes(h) && map[k] === undefined) { map[k] = idx; return; }
+    });
+  } else {
+    const nums = first.map(c => isFinite(num(c)));
+    if (first.length >= 3 && !nums[0]) map = { nome: 0, x: 1, y: 2 }; else map = { x: 0, y: 1 };
+    if (delim === "," && first.length > 3 && !isHeader) { /* vírgula como separador: decimais com ponto */ }
+  }
+  if (map.x === undefined || map.y === undefined) return { n: 0, erros: ["Não encontrei as colunas x e y no cabeçalho."] };
+  const novos = [], erros = [];
+  let nEst = 0;
+  for (let li = isHeader ? 1 : 0; li < lines.length; li++) {
+    const c = split(lines[li]);
+    const g = k => map[k] === undefined ? NaN : num(c[map[k]]);
+    const x = g("x"), y = g("y");
+    if (!isFinite(x) || !isFinite(y)) { erros.push(`linha ${li + 1}: x ou y inválido`); continue; }
+    // linha de estaca (coluna tipo, ou diâmetro/comprimento sem lados): não entra
+    const t = map.tipo === undefined ? "" : (c[map.tipo] || "").toLowerCase().trim();
+    if (t ? !t.startsWith("s") : (isFinite(g("D")) || isFinite(g("comp"))) && !isFinite(g("L"))) { nEst++; continue; }
+    const extra = { fonte: "tabela" };
+    if (map.nome !== undefined && c[map.nome]) extra.nome = c[map.nome];
+    extra.L = g("L"); extra.W = g("W"); if (isFinite(extra.L) && !isFinite(extra.W)) extra.W = extra.L; extra.d = g("d"); extra.cz = isFinite(g("cz")) ? g("cz") : (isFinite(g("Df")) ? -g("Df") : NaN); extra.rot = g("rot");
+    extra.carga = g("carga");
+    if (map.grupo !== undefined) extra.grupo = c[map.grupo] || "";
+    novos.push({ x, y, extra });
+  }
+  if (nEst) erros.push(`${nEst} linha(s) de estaca ou de outro tipo ficaram de fora: aqui só entram sapatas.`);
+  pushHist();
+  if ($("pasteReplace").value === "1") S.elementos = [];
+  const ids = [];
+  for (const n of novos) { const e = novaSapata(n.x, n.y, n.extra); ensureFields(e); S.elementos.push(e); ids.push(e.id); }
+  sel = new Set(ids);
+  refreshAll(); fit();
+  return { n: novos.length, erros, cab: isHeader ? Object.keys(map).join(", ") : "sem cabeçalho" };
+}
+$("pasteGo").onclick = () => {
+  const r = importarColado($("pasteTxt").value);
+  $("pasteResult").innerHTML = `<b>${r.n}</b> sapata(s) importada(s)` + (r.cab ? ` (colunas: ${r.cab})` : "") + (r.erros.length ? `<br><span style="color:var(--warn)">${r.erros.slice(0, 6).join("<br>")}${r.erros.length > 6 ? "<br>…" : ""}</span>` : "");
+  if (r.n) toast(r.n + " sapata(s) importada(s)");
+};
+$("pasteExample").onclick = () => {
+  $("pasteTxt").value = ["nome\tx\ty\tL\tW\td\tDf\tcarga",
+    "S1\t612340,00\t7801230,00\t2,0\t1,6\t0,6\t1,5\t850",
+    "S2\t612346,50\t7801230,00\t2,2\t2,2\t0,6\t1,5\t1100",
+    "S3\t612353,00\t7801230,00\t2,0\t1,6\t0,6\t1,5\t850"].join("\n");
+};
+$("copyTable").onclick = () => copyText(tabelaTSV(), "Tabela copiada (cole no Excel)");
+function tabelaTSV() {
+  const h = ["nome", "x", "y", "L", "W", "d", "cz", "rot", "carga", "grupo"];
+  const dec = v => (v === undefined || v === null || !isFinite(v)) ? "" : fmt(v, 4).replace(".", ",");
+  return [h.join("\t")].concat(S.elementos.map(e => [e.nome, ...h.slice(1, -1).map(k => dec(e[k])), e.grupo || ""].join("\t"))).join("\n");
+}
+
+/* ---------------- DXF: interface ---------------- */
+function abrirArquivo(file) {
+  if (!file) return;
+  if (/\.dwg$/i.test(file.name)) { toast("DWG não é lido no navegador: salve como DXF ou use o dwg_para_dxf.bat (aba DXF/DWG)."); return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      let text = rd.result;
+      if (/^AutoCAD Binary DXF/.test(text.slice(0, 22))) { toast("DXF binário não suportado: salve como DXF ASCII."); return; }
+      const t0 = performance.now();
+      const raw = parseDXF(text);
+      const gu = guessUnit(raw);
+      dxf = { raw, name: file.name, unit: gu.unit, unitFonte: gu.fonte, roles: {} };
+      rebuildDXF(true);
+      $("dxfInfo").style.display = ""; $("dxfLayersSec").style.display = "";
+      const nEnt = raw.entities.length, nBlk = Object.keys(raw.blocks).filter(n => !n.startsWith("*")).length;
+      $("dxfKv").innerHTML = `<span>arquivo</span><span>${esc(file.name)}</span><span>entidades</span><span>${nEnt} (${nBlk} blocos)</span><span>camadas</span><span>${dxf.layers.length}</span><span>leitura</span><span>${Math.round(performance.now() - t0)} ms</span>`;
+      $("dxfResult").textContent = "";
+      fitDXF(); toast("DXF aberto: defina o papel das camadas e clique em Detectar.");
+    } catch (err) { console.error(err); toast("Não consegui ler o DXF: " + err.message); }
+  };
+  rd.readAsText(file);
+}
+function rebuildDXF(first) {
+  const u = dxf.unit;
+  const b = buildDXF(dxf.raw, u);
+  Object.assign(dxf, b);
+  if (first) for (const ly of dxf.layers) dxf.roles[ly] = guessRole(ly);
+  for (const ly of dxf.layers) if (!dxf.roles[ly]) dxf.roles[ly] = "fundo";
+  const sel_ = $("dxfUnit"); let best = null; for (const o of sel_.options) if (Math.abs(+o.value - u) < 1e-9) best = o.value; if (best) sel_.value = best;
+  $("dxfUnitNote").textContent = "Unidade: " + dxf.unitFonte + ".";
+  renderLayers(); prepDXFRender(); draw();
+}
+function renderLayers() {
+  const rows = dxf.layers.map(ly => {
+    const c = dxf.counts[ly], col = (dxf.raw.layers[ly] && ACI[dxf.raw.layers[ly].color]) || "#3b4252";
+    const info = [c.circ ? c.circ + " círc." : "", c.rect ? c.rect + " ret." : "", c.ins ? c.ins + " blocos" : "", c.txt ? c.txt + " textos" : ""].filter(Boolean).join(", ") || c.n + " ent.";
+    return `<tr><td title="${esc(ly)}"><span class="swatch" style="background:${col}"></span>${esc(ly)}</td><td style="color:var(--muted);font-size:10.5px">${info}</td><td style="width:118px"><select data-ly="${esc(ly)}">${Object.entries(ROLE_NAMES).map(([k, v]) => `<option value="${k}"${dxf.roles[ly] === k ? " selected" : ""}>${v}</option>`).join("")}</select></td></tr>`;
+  });
+  $("dxfLayers").innerHTML = rows.join("");
+}
+$("dxfLayers").addEventListener("change", ev => { const ly = ev.target.dataset.ly; if (ly === undefined) return; dxf.roles[ly] = ev.target.value; prepDXFRender(); draw(); });
+$("dxfUnit").onchange = () => { if (!dxf) return; dxf.unit = +$("dxfUnit").value; dxf.unitFonte = "escolhida por você"; rebuildDXF(false); fitDXF(); };
+$("dxfShow").onchange = () => draw();
+$("dxfDetect").onclick = detectar;
+$("dxfFit").onclick = fitDXF;
+$("dropDxf").onclick = () => $("fileDxf").click();
+$("fileDxf").onchange = ev => { abrirArquivo(ev.target.files[0]); ev.target.value = ""; };
+for (const elx of [$("dropDxf"), $("stage")]) {
+  elx.addEventListener("dragover", ev => { ev.preventDefault(); $("dropDxf").classList.add("over"); });
+  elx.addEventListener("dragleave", () => $("dropDxf").classList.remove("over"));
+  elx.addEventListener("drop", ev => {
+    ev.preventDefault(); $("dropDxf").classList.remove("over"); const f = ev.dataTransfer.files[0]; if (!f) return;
+    if (/\.json$/i.test(f.name)) { lerJson(f); return; }
+    showTab("dxf"); abrirArquivo(f);
+  });
+}
+
+/* ---------------- padrões, arranjo, origem, domínio ---------------- */
+const DEF_FIELDS = [["dS_L", "sapata", "L"], ["dS_W", "sapata", "W"], ["dS_d", "sapata", "d"], ["dS_cz", "sapata", "cz"], ["dS_rot", "sapata", "rot"], ["dS_carga", "sapata", "carga"]];
+function loadDefaultsUI() { for (const [id, t, k] of DEF_FIELDS) $(id).value = S.padroes[t][k]; }
+for (const [id, t, k] of DEF_FIELDS) $(id).addEventListener("change", () => { const v = num($(id).value); if (isFinite(v)) { S.padroes[t][k] = v; save(); draw(); } else $(id).value = S.padroes[t][k]; });
+$("applyDefaults").onclick = () => {
+  if (!sel.size) { toast("Selecione sapatas na planta ou na tabela."); return; }
+  pushHist();
+  for (const e of S.elementos) if (sel.has(e.id)) Object.assign(e, S.padroes.sapata);
+  refreshAll(); toast("Padrões aplicados a " + sel.size + " sapata(s).");
+};
+$("arGo").onclick = () => {
+  const x0 = num($("arX").value), y0 = num($("arY").value), nx = Math.max(1, Math.round(num($("arNx").value))), ny = Math.max(1, Math.round(num($("arNy").value))), sx = num($("arSx").value), sy = num($("arSy").value), g = $("arG").value.trim();
+  if (![x0, y0, nx, ny, sx, sy].every(isFinite)) { toast("Confira os campos do arranjo."); return; }
+  if (nx * ny > 2000) { toast("Arranjo grande demais (máx. 2000)."); return; }
+  pushHist(); const ids = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const e = novaSapata(x0 + (i - (nx - 1) / 2) * sx, y0 + ((ny - 1) / 2 - j) * sy, { grupo: g, fonte: "arranjo" });
+    S.elementos.push(e); ids.push(e.id);
+  }
+  sel = new Set(ids); refreshAll(); fit();
+};
+$("orMode").onchange = () => { pushHist(); S.origem.modo = $("orMode").value; if (S.origem.modo === "manual") { const o = { x0: num($("orX").value), y0: num($("orY").value) }; S.origem.x0 = isFinite(o.x0) ? o.x0 : 0; S.origem.y0 = isFinite(o.y0) ? o.y0 : 0; } refreshAll(); };
+for (const id of ["orX", "orY"]) $(id).addEventListener("change", () => { pushHist(); S.origem.modo = "manual"; S.origem.x0 = num($("orX").value) || 0; S.origem.y0 = num($("orY").value) || 0; refreshAll(); });
+$("domMargin").addEventListener("change", () => { const v = num($("domMargin").value); S.dominio.margem = isFinite(v) && v > 0 ? v : null; refreshAll(); });
+$("domDepth").addEventListener("change", () => { const v = num($("domDepth").value); S.dominio.profundidade = isFinite(v) && v > 0 ? v : null; refreshAll(); });
+
+function renderExport() {
+  $("projNome").value = S.projeto.nome;
+  const o = origemAtual();
+  $("orMode").value = S.origem.modo;
+  $("orX").value = fmt(o.x0, 3); $("orY").value = fmt(o.y0, 3);
+  $("domMargin").value = S.dominio.margem ?? ""; $("domDepth").value = S.dominio.profundidade ?? "";
+  const d = dominioSugerido();
+  $("domKv").innerHTML = d ? `<span>x local</span><span>${fmt(d.xmin - o.x0, 2)} a ${fmt(d.xmax - o.x0, 2)}</span><span>y local</span><span>${fmt(d.ymin - o.y0, 2)} a ${fmt(d.ymax - o.y0, 2)}</span><span>dimensões</span><span>${fmt(d.xmax - d.xmin, 2)} × ${fmt(d.ymax - d.ymin, 2)} × ${fmt(d.profundidade, 2)} m</span><span>folga</span><span>${fmt(d.margem, 2)} m${S.dominio.margem ? "" : " (auto)"}</span>` : `<span>—</span><span>sem sapatas</span>`;
+  const W_ = conferencias();
+  $("warns").innerHTML = W_.length ? W_.map(w => `<li>${esc(w)}</li>`).join("") : `<li class="ok">${S.elementos.length ? "Nenhum problema encontrado." : "Nenhuma sapata ainda."}</li>`;
+  if ($("jsonPrev").closest("details").open) { const j = JSON.stringify(contrato(), null, 2); $("jsonPrev").textContent = j.length > 60000 ? j.slice(0, 60000) + "\n…" : j; }
+}
+$("jsonPrev").closest("details").addEventListener("toggle", renderExport);
+
+$("camadas").addEventListener("change", ev => {
+  const k = ev.target.dataset.k, box = ev.target.closest(".cam"); if (!k || !box) return;
+  pushHist(); const c = S.solo.camadas[+box.dataset.i];
+  if (k === "nome") c.nome = ev.target.value.trim();
+  else if (k === "drenagem") c.drenagem = ev.target.value;
+  else if (k === "modelo") {
+    // os valores do modelo anterior ficam guardados na camada e voltam se você trocar de novo
+    c.modelo = ev.target.value;
+    for (const f of camposDe(c)) if (!temNum(c[f]) && CAMPOS[f][2] !== undefined) c[f] = inicial(c, f);
+    const id = ev.target.id; renderSolo(); $(id).focus();
+  } else { c[k] = numSolo(k, ev.target.value); ev.target.value = c[k] ?? ""; ev.target.classList.toggle("falta", c[k] === null);
+    // sugestão usual do manual do PLAXIS, só quando os dois módulos ainda estão vazios
+    if (k === "E50" && c.E50 > 0 && !temNum(c.Eoed) && !temNum(c.Eur)) {
+      c.Eoed = c.E50; c.Eur = 3 * c.E50;
+      for (const f of ["Eoed", "Eur"]) { const el = $("cam" + box.dataset.i + "_" + f); el.value = c[f]; el.classList.remove("falta"); }
+      toast("Preenchi Eoed = E50 e Eur = 3 × E50 (valores usuais). Troque se tiver ensaio.");
+    }
+  }
+  mudouSolo();
+});
+$("camadas").addEventListener("click", ev => {
+  const a = ev.target.dataset.a; if (!a) return;
+  const i = +ev.target.closest(".cam").dataset.i, cs = S.solo.camadas, j = a === "sobe" ? i - 1 : i + 1;
+  if (a !== "apaga" && (j < 0 || j >= cs.length)) return;
+  pushHist(); if (a === "apaga") cs.splice(i, 1); else [cs[i], cs[j]] = [cs[j], cs[i]];
+  renderSolo(); mudouSolo();
+});
+$("camAdd").onclick = () => { pushHist(); S.solo.camadas.push({ nome: "Camada " + (S.solo.camadas.length + 1), modelo: (S.solo.camadas.at(-1) || {}).modelo || "MC", drenagem: "D" }); const nova = S.solo.camadas.at(-1); for (const f of camposDe(nova)) nova[f] = inicial(nova, f); renderSolo(); mudouSolo(); $("cam" + (S.solo.camadas.length - 1) + "_nome").select(); };
+$("camEx").onclick = () => { pushHist(); S.solo = JSON.parse(JSON.stringify(SOLO_EXEMPLO)); renderSolo(); mudouSolo(); toast("Solo de exemplo carregado: troque pelos valores da sua sondagem. (Desfazer: ↶)"); };
+$("soloNA").addEventListener("change", () => { pushHist(); const v = num($("soloNA").value); S.solo.nivel_agua = isFinite(v) ? v : null; $("soloNA").value = S.solo.nivel_agua ?? ""; mudouSolo(); });
+/* ---------------- arquivos ---------------- */
+let dlNs = null;
+if (window.claude && window.claude.use) window.claude.use("downloads").then(d => { dlNs = d; }).catch(() => { });
+function baixar(nome, conteudo, tipo) {
+  if (dlNs) { dlNs.save({ filename: nome, data: conteudo }).then(() => toast("Arquivo gerado: " + nome), () => toast("Download não concluído; use Copiar JSON.")); return; }
+  try {
+    const blob = new Blob([conteudo], { type: tipo }); const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000); toast("Arquivo gerado: " + nome);
+  } catch (err) { toast("Download bloqueado aqui; use Copiar JSON."); }
+}
+function nomeBase() { return (S.projeto.nome || "locacao").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\-. ]+/g, "").trim().replace(/\s+/g, "_") || "locacao"; }
+$("expJson").onclick = () => { if (!S.elementos.length) return toast("Nada para exportar."); baixar(nomeBase() + "_plaxis3d.json", JSON.stringify(contrato(), null, 2), "application/json"); };
+$("expCopy").onclick = () => copyText(JSON.stringify(contrato(), null, 2), "JSON copiado");
+$("expCsv").onclick = () => {
+  if (!S.elementos.length) return toast("Nada para exportar.");
+  const o = origemAtual();
+  const h = "nome;x_local;y_local;x_global;y_global;cota_z;L;W;d;rot_graus;carga_kN;grupo";
+  const dec = v => (v === null || v === undefined || !isFinite(v)) ? "" : fmt(v, 4).replace(".", ",");
+  const rows = S.elementos.map(e => [e.nome, dec(e.x - o.x0), dec(e.y - o.y0), dec(e.x), dec(e.y), dec(e.cz), dec(e.L), dec(e.W), dec(e.d), dec(e.rot), dec(e.carga), e.grupo || ""].join(";"));
+  baixar(nomeBase() + "_locacao.csv", "\ufeff" + [h].concat(rows).join("\r\n"), "text/csv");
+};
+$("impJson").onclick = () => $("fileJson").click();
+$("fileJson").onchange = ev => { lerJson(ev.target.files[0]); ev.target.value = ""; };
+function lerJson(f) { if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const n = carregarContrato(JSON.parse(rd.result)); toast(n); } catch (err) { toast(err.message); } }; rd.readAsText(f); }
+$("clearAll").onclick = () => { if (!S.elementos.length && !dxf) return; pushHist(); S.elementos = []; sel.clear(); dxf = null; $("dxfInfo").style.display = "none"; $("dxfLayersSec").style.display = "none"; refreshAll(); toast("Sapatas e desenho limpos; o solo foi mantido (Ctrl+Z desfaz as sapatas)."); };
+function copyText(t, msg) {
+  const ok = () => toast(msg);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => fallback());
+  else fallback();
+  function fallback() { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); ok(); } catch (e) { toast("Não consegui copiar."); } ta.remove(); }
+}
+
+/* ---------------- geral ---------------- */
+function updateSelStatus() { $("stSel").textContent = sel.size ? sel.size + " selecionado(s)" : ""; }
+function refreshAll(table = true) { if (table) renderTable(); else { document.querySelectorAll("#tbody tr").forEach(r => r.classList.toggle("sel", sel.has(r.dataset.id))); } renderExport(); updateSelStatus(); draw(); save(); }
+let toastT = 0;
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+function showTab(t) { document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p-" + t)); if (t === "exp") renderExport(); if (t === "solo") renderPerfil(); }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.t));
+$("btnFit").onclick = fit; $("btnUndo").onclick = undo; $("btnRedo").onclick = redo; $("btnDel").onclick = delSel;
+$("gridStep").onchange = () => draw();
+// redimensionar tabela
+(() => { let y0 = null, h0 = 0; $("resizer").addEventListener("mousedown", ev => { y0 = ev.clientY; h0 = $("tablewrap").getBoundingClientRect().height; ev.preventDefault(); });
+  window.addEventListener("mousemove", ev => { if (y0 === null) return; const h = Math.max(80, Math.min(window.innerHeight - 220, h0 - (ev.clientY - y0))); document.querySelector("main").style.setProperty("--tableH", h + "px"); resize(); });
+  window.addEventListener("mouseup", () => { y0 = null; }); })();
+// salvar no navegador (conveniência; o arquivo JSON é a fonte segura). Na primeira vez aproveita o que o app
+// anterior, que misturava os tipos, tinha guardado, sem as estacas.
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("sapata-plaxis3d-v1", JSON.stringify({ e: S.elementos, p: S.padroes, o: S.origem, d: S.dominio, s: S.solo, n: S.projeto.nome })); } catch (e) { } }, 400); }
+function load() { try { const s = localStorage.getItem("sapata-plaxis3d-v1") || localStorage.getItem("locacao-plaxis3d-v1"); if (!s) return; const o = JSON.parse(s); if (Array.isArray(o.e)) S.elementos = o.e.filter(e => e.tipo !== "estaca").map(ensureFields); if (o.p && o.p.sapata) S.padroes = { sapata: { ...S.padroes.sapata, ...o.p.sapata } }; if (o.o) S.origem = o.o; if (o.d) S.dominio = o.d; if (o.s) S.solo = o.s; if (o.n) S.projeto.nome = o.n; for (const e of S.elementos) { const m = /^u(\d+)$/.exec(e.id); if (m) uidSeq = Math.max(uidSeq, +m[1] + 1); else e.id = uid(); } } catch (e) { } }
+
+window.addEventListener("resize", resize);
+/* =====================================================================
+   PLAXIS 3D pelo servidor local (PROGRAMA_PLAXIS3D.bat). Sem ele, só o aviso aparece.
+   ===================================================================== */
+const LOCAL = window.__LOCAL__ || null;
+$("projNome").addEventListener("change", () => { S.projeto.nome = $("projNome").value.trim() || "Locação"; $("projNome").value = S.projeto.nome; renderExport(); save(); });
+async function pedir(rota, corpo) {
+  let r;
+  try { r = await fetch(rota, { method: corpo ? "POST" : "GET", headers: { "X-Chave": LOCAL, ...(corpo ? { "Content-Type": "application/json" } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined }); }
+  catch (e) { throw new Error("O app local não responde. A janela do PROGRAMA_PLAXIS3D.bat ainda está aberta?"); }
+  const d = await r.json().catch(() => ({ erro: "resposta inválida do app local" }));
+  if (d.erro && !("rodando" in d) && !("ok" in d)) throw new Error(d.erro);
+  return d;
+}
+const plxMsg = (t, ruim) => { $("plxMsg").textContent = t; $("plxMsg").style.color = ruim ? "var(--err)" : ""; };
+const dadosPlx = () => ({ senha: $("plxSenha").value, porta: num($("plxPorta").value) || 10000 });
+async function infoLocal() {
+  const d = await pedir("/api/info");
+  $("plxSenha").placeholder = d.tem_senha ? "já informada" : "";
+  $("plxExeBox").hidden = !!d.exe;
+  $("plxCasos").innerHTML = `<option value="">${d.casos.length ? "escolher…" : "nenhum ainda"}</option>` + d.casos.map(c => `<option>${esc(c)}</option>`).join("");
+}
+function abrirRes(html) { const r = $("res"); r.innerHTML = html; r.hidden = false; r.scrollTop = 0; const f = r.querySelector("[data-fechar]"); if (f) f.onclick = () => { r.hidden = true; resize(); }; }
+const cabRes = (t, extra = "") => `<div class="cab"><h2>${esc(t)}</h2>${extra}<button class="btn" data-fechar>Voltar à planta</button></div>`;
+const n1 = (v, c = 0) => temNum(v) ? v.toLocaleString("pt-BR", { maximumFractionDigits: c, minimumFractionDigits: c }) : "–";
+
+/* gráfico de linhas: a série escolhida em destaque, as outras em cinza */
+function grafico(fig, series, escolhida, ex, ey, casasY) {
+  const svg = fig.querySelector("svg"), dica = fig.querySelector(".dica"), w = Math.max(280, svg.clientWidth || 420), h = 320, m = { l: 52, r: 26, t: 10, b: 40 };
+  const pts = series.flatMap(s => s.p); if (!pts.length) return;
+  const passo = d => { const p = 10 ** Math.floor(Math.log10(d / 5)); return [1, 2, 5, 10].map(k => k * p).find(k => d / k <= 6); };
+  const eixo = (vs, zero) => { let a = Math.min(...vs), b = Math.max(...vs); if (zero) { a = Math.min(a, 0); b = Math.max(b, 0); } if (b - a < 1e-9) b = a + 1; const st = passo(b - a); a = Math.floor(a / st + 1e-9) * st; b = Math.ceil(b / st - 1e-9) * st; const t = []; for (let v = a; v <= b + st / 1e3; v += st) t.push(+v.toPrecision(10)); return { a, b, t }; };
+  const X = eixo(pts.map(p => p[0]), true), Y = eixo(pts.map(p => p[1]), true), desce = ey.desce;
+  const px = x => m.l + (x - X.a) / (X.b - X.a) * (w - m.l - m.r), py = y => { const f = (y - Y.a) / (Y.b - Y.a); return m.t + (desce ? f : 1 - f) * (h - m.t - m.b); };
+  const nt = v => v.toLocaleString("pt-BR"), lin = s => s.p.map((p, i) => (i ? "L" : "M") + px(p[0]).toFixed(1) + " " + py(p[1]).toFixed(1)).join("");
+  const alvo = series.find(s => s.nome === escolhida) || series[0];
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("height", h);
+  svg.innerHTML = `<g stroke="#e3eaf4">${Y.t.map(t => `<path d="M${m.l} ${py(t)}H${w - m.r}"/>`).join("")}${X.t.map(t => `<path d="M${px(t)} ${m.t}V${h - m.b}"/>`).join("")}</g><g font-size="11" fill="#5a6f8c">${Y.t.map(t => `<text x="${m.l - 6}" y="${py(t) + 4}" text-anchor="end">${nt(t)}</text>`).join("")}${X.t.map(t => `<text x="${px(t)}" y="${h - m.b + 15}" text-anchor="middle">${nt(t)}</text>`).join("")}<text x="${(m.l + w - m.r) / 2}" y="${h - 6}" text-anchor="middle">${ex}</text><text transform="translate(12 ${(h - m.b) / 2}) rotate(-90)" text-anchor="middle">${ey.t}</text></g>${series.filter(s => s !== alvo).map(s => `<path d="${lin(s)}" fill="none" stroke="#c3cedd" stroke-width="1.5"/>`).join("")}<path d="${lin(alvo)}" fill="none" stroke="rgb(21,102,209)" stroke-width="2.2" stroke-linejoin="round"/><circle r="4.5" fill="rgb(21,102,209)" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
+  const bola = svg.querySelector("circle");
+  svg.onpointermove = ev => { const r = svg.getBoundingClientRect(), k = w / r.width, mx = (ev.clientX - r.left) * k, my = (ev.clientY - r.top) * k; let b = null, bd = 1e9; for (const p of alvo.p) { const d = Math.hypot(px(p[0]) - mx, py(p[1]) - my); if (d < bd) { bd = d; b = p; } }
+    bola.setAttribute("cx", px(b[0])); bola.setAttribute("cy", py(b[1])); bola.setAttribute("visibility", "visible");
+    dica.textContent = `${alvo.nome}: ${n1(b[0])} kN, ${n1(b[1], casasY)} ${ey.u}`; dica.hidden = false;
+    const fr = fig.getBoundingClientRect(), x = px(b[0]) / k + r.left - fr.left; dica.style.left = Math.max(4, Math.min(x + 10, fig.clientWidth - dica.offsetWidth - 6)) + "px"; dica.style.top = Math.max(2, py(b[1]) / k + r.top - fr.top - 32) + "px"; };
+  svg.onpointerleave = () => { dica.hidden = true; bola.setAttribute("visibility", "hidden"); };
+}
+let resAtual = null;
+// tons de azul: quanto mais escuro, maior o recalque
+const tom = f => { const a = [214, 229, 248], b = [18, 72, 150]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(",")})`; };
+function mapa(fig, r, escolhida) {
+  const rec = new Map(r.resumo.map(l => [l.sapata, l.recalque_mm])), vs = [...rec.values()].filter(temNum), a = Math.min(...vs), b = Math.max(...vs);
+  const P = r.sapatas.flatMap(s => s.cantos), x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0])), y0 = Math.min(...P.map(p => p[1])), y1 = Math.max(...P.map(p => p[1]));
+  const svg = fig.querySelector("svg"), w = Math.max(280, svg.clientWidth || 420), h = 320, m = 26, k = Math.min((w - 2 * m) / (x1 - x0), (h - 2 * m) / (y1 - y0));
+  const ox = (w - k * (x1 - x0)) / 2, oy = (h - k * (y1 - y0)) / 2, X = x => ox + (x - x0) * k, Y = y => h - oy - (y - y0) * k;
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`); svg.setAttribute("height", h);
+  svg.innerHTML = r.sapatas.map(s => { const v = rec.get(s.nome), f = temNum(v) ? (b - a > 1e-6 ? (v - a) / (b - a) : .5) : 0, cab = s.B * k > 34;
+    return `<polygon data-s="${esc(s.nome)}" points="${s.cantos.map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}" fill="${temNum(v) ? tom(f) : "#eee"}" stroke="${s.nome === escolhida ? "#14233b" : "#7f93ad"}" stroke-width="${s.nome === escolhida ? 2.5 : 1}"><title>${esc(s.nome)}: ${n1(v, 1)} mm</title></polygon>`
+      + (cab ? `<text x="${X(s.x)}" y="${Y(s.y) - 1}" text-anchor="middle" font-size="11" font-weight="600" fill="${f > .5 ? "#fff" : "#14233b"}">${esc(s.nome)}</text><text x="${X(s.x)}" y="${Y(s.y) + 12}" text-anchor="middle" font-size="11" fill="${f > .5 ? "#fff" : "#14233b"}">${n1(v, 1)}</text>` : ""); }).join("");
+}
+function mostrarResultado(r) {
+  const g = new Map(); for (const p of r.curva || []) g.set(p.ponto, [...(g.get(p.ponto) || []), p]);
+  const curva = [...g].map(([nome, ps]) => ({ nome, p: [[0, 0], ...ps.map(p => [p.carga_kN, p.recalque_mm])].filter(p => p.every(temNum)) }));
+  const linhas = r.resumo || [], comMapa = linhas.some(l => temNum(l.recalque_mm)), st = { s: linhas[0] && linhas[0].sapata };
+  const fa = r.fator_atingido, d = r.distorcao, ab = v => temNum(v) ? n1(Math.abs(v), 1) : "–";
+  const nao = (v, l) => temNum(v) ? n1(v) : l.carga_kN > 0 && g.has(l.sapata) ? "não atingida" : "–";
+  const recs = linhas.map(l => l.recalque_mm).filter(temNum);
+  const parou = r.parou && temNum(fa) ? `<div class="erro"${fa >= 1 ? ' style="border-color:#b26a00;background:#fdf8ee"' : ""}><b>${fa < 1 ? "O cálculo parou antes da carga de serviço" : "O cálculo parou antes do múltiplo pedido"}</b>: chegou a ${n1(fa, 2)} × a carga de serviço, de ${n1(r.fator, 2)} × pedidos. Pode ser ruptura do solo ou problema numérico; confira os pontos de plastificação no PLAXIS antes de tratar isso como fator de segurança.</div>`
+    : r.parou ? '<div class="erro"><b>O cálculo parou antes do múltiplo pedido</b>, e não consegui ler em que carga.</div>' : "";
+  abrirRes(cabRes(r.id, `<span class="note" style="margin:0">${esc(r.data || "")}</span><button class="btn" id="resPasta">Abrir pasta</button>`)
+    + (r.erro ? `<div class="erro"><b>Não deu certo.</b> ${esc(r.erro)}</div>` : r.calculado ? parou : `<p class="note">Modelo montado e salvo, sem calcular: ${esc(r.projeto || "")}</p>`)
+    + (recs.length || temNum(fa) ? `<div class="numeros">${temNum(fa) ? `<div><b>${r.parou ? "" : "≥ "}${n1(fa, 2)} ×</b><span>carga de serviço alcançada</span></div>` : ""}${recs.length ? `<div><b>${n1(Math.max(...recs), 1)} mm</b><span>maior recalque em serviço</span></div>` : ""}${d ? `<div><b>${d.um_para ? "1/" + n1(d.um_para) : "0"}</b><span>maior distorção, entre ${esc(d.a)} e ${esc(d.b)} (${n1(d.diferenca_mm, 1)} mm em ${n1(d.distancia_m, 2)} m)</span></div>` : ""}</div>` : "")
+    + ((r.avisos || []).length ? `<details${r.erro ? "" : " open"}><summary style="cursor:pointer;font-weight:600">Avisos (${r.avisos.length})</summary><ul class="warns">${r.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : "")
+    + `<div class="graf">${curva.length ? `<figure id="gCurva"><figcaption>Carga × recalque <select id="selCurva">${curva.map(s => `<option>${esc(s.nome)}</option>`).join("")}</select></figcaption><svg role="img" aria-label="Curva carga por recalque"></svg><div class="dica" hidden></div></figure>` : ""}${comMapa ? `<figure id="gMapa"><figcaption>Recalque em serviço (mm)</figcaption><svg role="img" aria-label="Planta das sapatas com o recalque de cada uma"></svg></figure>` : ""}</div>`
+    + (linhas.length ? `<div class="rol"><table><thead><tr><th>Sapata</th><th>Carga de serviço (kN)</th><th>Tensão média (kPa)</th><th>Recalque (mm)</th><th>Giro (mm/m)</th><th>|M11| máx. (kNm/m)</th><th>|M22| máx. (kNm/m)</th><th>Carga a 25 mm (kN)</th><th>Carga a 10 % de B (kN)</th></tr></thead><tbody>${linhas.map(l => `<tr data-e="${esc(l.sapata)}"><td>${esc(l.sapata)}</td><td>${n1(l.carga_kN)}</td><td>${n1(l.tensao_kPa, 1)}</td><td>${n1(l.recalque_mm, 1)}</td><td>${n1(l.giro_mm_m, 2)}</td><td>${ab(l.M11_kNm_m)}</td><td>${ab(l.M22_kNm_m)}</td><td>${nao(l.F_25mm_kN, l)}</td><td>${nao(l.F_10pctB_kN, l)}</td></tr>`).join("")}</tbody></table></div><p class="note">Recalque, giro e momentos na carga de serviço, sem o peso próprio das sapatas. M11 e M22 seguem os eixos locais da placa no PLAXIS. As cargas a 25 mm e a 10 % de B vêm da curva, com todas as sapatas carregadas ao mesmo tempo.</p>` : "")
+    + ((r.arquivos || []).length ? `<p class="note">Arquivos: ${r.arquivos.map(a => `<a href="/resultados/${encodeURIComponent(r.id)}/${encodeURIComponent(a)}" download>${esc(a)}</a>`).join(" · ")}</p>` : ""));
+  const pinta = () => {
+    const c = curva.find(s => s.nome === st.s) || curva[0];
+    if (c) { $("selCurva").value = c.nome; grafico($("gCurva"), curva, c.nome, "Carga na sapata (kN)", { t: "Recalque (mm)", u: "mm", desce: true }, 1); }
+    if (comMapa) { mapa($("gMapa"), r, st.s); $("gMapa").querySelectorAll("polygon").forEach(p => p.onclick = () => escolhe(p.dataset.s)); }
+    document.querySelectorAll("#res tbody tr").forEach(tr => tr.classList.toggle("on", tr.dataset.e === st.s));
+  }, escolhe = s => { st.s = s; pinta(); };
+  resAtual = pinta; pinta();
+  if (curva.length) $("selCurva").onchange = e => escolhe(e.target.value);
+  document.querySelectorAll("#res tbody tr").forEach(tr => tr.onclick = () => escolhe(tr.dataset.e));
+  $("resPasta").onclick = () => pedir("/api/abrir_pasta", { id: r.id }).then(d => toast(d.pasta), e => toast(e.message));
+}
+window.addEventListener("resize", () => { if (resAtual && !$("res").hidden && $("res").querySelector(".graf")) resAtual(); });
+let acompanhando = false;
+async function acompanhar() {
+  if (acompanhando) return; acompanhando = true; resAtual = null;
+  $("plxRodar").disabled = true; let n = 0, falhas = 0;
+  abrirRes(cabRes("Calculando no PLAXIS 3D") + '<p id="resEtapa" role="status" style="font-size:14px;margin-bottom:8px"></p><p class="note">Pode levar de minutos a horas, conforme a malha e o número de sapatas. Você pode voltar à planta; para interromper, use o próprio PLAXIS.</p><pre id="resLog" style="margin-top:10px"></pre>');
+  try {
+    for (;;) {
+      let e;
+      try { e = await pedir("/api/estado?desde=" + n); falhas = 0; } catch (err) { if (++falhas > 5) throw err; await new Promise(r => setTimeout(r, 1500)); continue; }
+      n = e.n; const t = `${Math.floor(e.segundos / 60)} min ${e.segundos % 60} s`, lg = $("resLog");
+      if (lg) { $("resEtapa").textContent = `${e.etapa} · ${t}`; if (e.log.length) { lg.textContent += e.log.join("\n") + "\n"; lg.scrollTop = lg.scrollHeight; } }
+      plxMsg(e.rodando ? `${e.etapa} · ${t}` : "");
+      if (!e.rodando) {
+        infoLocal().catch(() => { });
+        try { mostrarResultado(await pedir("/api/caso?id=" + encodeURIComponent(e.id))); }
+        catch (err) { if (lg) $("resEtapa").innerHTML = `<span class="erro" style="display:block">${esc(e.erro || err.message)}</span>`; }
+        plxMsg(e.erro ? "Terminou com erro: " + e.erro : "Concluído.", !!e.erro); break;
+      }
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  } catch (err) { plxMsg(err.message, true); }
+  acompanhando = false; $("plxRodar").disabled = false;
+}
+if (LOCAL) {
+  $("semLocal").hidden = true; $("comLocal").hidden = false;
+  infoLocal().catch(e => plxMsg(e.message, true));
+  pedir("/api/estado").then(e => { if (e.rodando) { showTab("exp"); acompanhar(); } }).catch(() => { });
+  const falha = e => plxMsg(e.message, true);
+  $("plxAbrir").onclick = () => { plxMsg("Abrindo o PLAXIS 3D…"); pedir("/api/abrir_plaxis", { ...dadosPlx(), exe: $("plxExe").value.trim() }).then(() => plxMsg("PLAXIS 3D abrindo com o servidor ligado. Espere a janela carregar antes de rodar."), falha); };
+  $("plxConferir").onclick = () => { plxMsg("Conferindo…"); pedir("/api/conferir", { contrato: contrato() }).then(d => { resAtual = null; plxMsg(""); abrirRes(cabRes("Conferência do caso") + `<pre style="max-height:none">${esc(d.resumo)}</pre>`); }, falha); };
+  $("plxRodar").onclick = () => { plxMsg("Conferindo…"); pedir("/api/conferir", { contrato: contrato() }).then(() => { plxMsg(""); $("plxConfirma").hidden = false; $("plxSim").focus(); }, falha); };
+  $("plxNao").onclick = () => { $("plxConfirma").hidden = true; };
+  $("plxSim").onclick = () => { $("plxConfirma").hidden = true; pedir("/api/rodar", { ...dadosPlx(), contrato: contrato(), so_montar: $("plxMontar").checked }).then(() => { $("plxSenha").value = ""; acompanhar(); }, falha); };
+  $("plxCasos").onchange = e => { const id = e.target.value; if (id && !acompanhando) pedir("/api/caso?id=" + encodeURIComponent(id)).then(mostrarResultado, falha); };
+}
+
+load(); loadDefaultsUI(); mostraModelo(); renderSolo(); renderTable(); renderExport();
+resize(); fit();
+window.__app = { S, contrato, importarColado, abrirArquivo, detectar, get dxf() { return dxf; }, parseDXF, carregarContrato, setMode, view, toW, toScr };
+</script>
+</body>
+</html>
