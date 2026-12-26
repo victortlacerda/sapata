@@ -77,5 +77,84 @@ for rel in sorted((Path(__file__).resolve().parent / "geo5").glob("*_rel.txt")):
     k = conferir.comparar(c, calculo.calcular(c), g)
     memoria.documento(c, calculo.calcular(c), {}, None, k)              # o texto da memória tem de montar em todos os tipos
     perto(f"GEO5 {rel.stem[:-4]}: {len(k['linhas'])} valores {k['fora'] or ''}", len(k["fora"]), 0, 0)
+# rígida para o GEO5 e flexível pelo Edef médio: a comparação usa a regra do GEO5 e avisa na nota
+c.pop("t_rig")
+k = conferir.comparar(c, calculo.calcular(c), g)
+perto(f"Rigidez pela regra do GEO5 {k['fora'] or ''}", float(k["confere"] and "primeira camada" in k["nota"]), 1, 0)
+# sapata de divisa com viga de equilíbrio e sapata associada: exemplos 8 e 9 de Bastos (UNESP, 2023)
+from sapata import conjunto as K, memoria_conjunto  # noqa: E402
+import numpy as np  # noqa: E402
+
+
+def dupla(g, cg, ar=None, **k):
+    c = copy.deepcopy(base)
+    c.pop("otimizador", None)
+    c.update(geometria=g, cargas=[{"nome": t, "tipo": t, **cg} for t in ("design", "service")], armadura={**K.padroes(g["forma"])[1], **(ar or {})})
+    c["criterios"]["alivio"] = 50
+    for a, v in k.items():
+        c[a] = {**c[a], **v}
+    return K.normalizar(c)
+
+
+# exemplo 8: ele toma e = 0,50 m com o pilar rente à borda; ax = 0 e x1 = 1,30 m dão a mesma excentricidade. Viga e terra sem peso
+leve = dict(material=dict(fck=20, gama_conc=1e-9), fundacao=dict(gama_reaterro=0))
+g8 = dict(forma="divisa", ax=0, x1=1.3, y1=2.6, l=4, x2=2.2, y2=2.2, cx1=.3, cy1=.2, cx2=.3, cy2=.3, t1=.75, t2=.6, bv=.35, hv=.75)
+c8 = dupla(g8, dict(N1=550, N2=850), dict(nvs=6, phi_vs=16, phi_e=8, ramos=4, s_e=13, cob_v=34), **leve)
+r8 = K.calcular(c8)
+q = r8["comb"][0]
+perto("Bastos 8: R1 (kN)", q["R1"], 628.6, 0.1); perto("Bastos 8: alívio inteiro (kN)", q["dN"], 78.6, 0.1); perto("Bastos 8: N2 com meio alívio (kN)", q["N2_dim"], 850 - 78.57 / 2, 0.01)
+e = K.esforcos(r8["modelo"], q)
+p1 = 628.5714 / 1.3; xm = 550 / p1                                    # fórmulas do texto, com x1 = 1,30 m
+perto("Bastos 8: momento máximo (kN·m)", e["M"].min(), p1 * xm ** 2 / 2 - 550 * (xm - .15), 0.01)
+perto("Bastos 8: cortante na face do pilar (kN)", e["V"].min(), .3 * p1 - 550, 0.01); perto("Bastos 8: cortante no vão (kN)", e["V"][-1], 78.571, 0.01)
+perto("Divisa: o diagrama fecha no pilar 2", e["M"][-1], 0, 1e-6)
+s = K.secao(1.4 * 242.34, .35, .75, .70, 12e-4, c8["material"])
+perto("Bastos 8: As superior (cm²)", s["As"] * 1e4, 12.12, 0.35)       # ele usa tabela arredondada
+s = K.cortante(574.4, .35, .70, 8, 4, .13, 40, c8["material"])
+perto("Bastos 8: estribos (cm²/m)", s["calc"] * 1e4, 14.97, 0.1); perto("Bastos 8: estribos mínimos (cm²/m)", s["min"] * 1e4, 3.09, 0.01)
+perto("VRd2 pela NBR 6118 (kN); Bastos arredonda para 0,35 b d = 857,5", s["VRd2"], .27 * (1 - 20 / 250) * 2e4 / 1.4 * .35 * .7, 0.01)
+perto("Bastos 8: armadura de pele (cm²)", r8["viga"]["pele"]["nec"] * 1e4, 2.63, 0.01)
+g9 = dict(forma="associada", ax=.025, l=6.1, bx=1.625, y=2.1, cx1=.3, cy1=.45, cx2=.4, cy2=.4, t=.85)
+c9 = dupla(g9, dict(N1=900, N2=1560), dict(ni=22, phi_i=12.5, ns=17, phi_s=20, phi_t=12.5, s_f=9.5, s_t=9.5, phi_e=8, ramos=8, s_e=20, cob=40), material=dict(fck=20))
+r9 = K.calcular(c9)
+q = r9["comb"][0]
+e = K.esforcos(r9["modelo"], q)
+perto("Bastos 9: comprimento da sapata (m)", r9["modelo"]["X"], 8.10, 1e-6)
+perto("Bastos 9: resultante a partir do pilar 1 (m)", q["x_cg"] - .175, 3.87, 0.005)
+perto("Bastos 9: momento negativo (kN·m)", e["M"].min(), -1176.05, 0.01 * 1176)
+perto("Bastos 9: As superior (cm²)", r9["laje"]["sup"]["As"] * 1e4, 49.39, 0.03 * 49.39)
+for f, m1 in zip(r9["laje"]["faixas"], (146.0, 268.41)):
+    perto(f"Bastos 9: momento transversal, pilar {f['pilar']} (kN·m)", f["M"], m1, 0.003 * m1)
+for p, k in zip(r9["laje"]["puncao"], (.428 / .612, .32 / .53)):
+    perto(f"Bastos 9: punção, pilar {p['pilar']} (τSd/τRd1)", p["razao"], k, 0.02)
+perto("Associada: o diagrama fecha na borda", e["M"][-1], 0, 1e-6)
+# equilíbrio com todas as forças e excentricidade nas duas direções, inclusive com base parcialmente comprimida
+cheia = dict(N1=600, Mx1=30, My1=-80, Hx1=25, Hy1=12, N2=500, Mx2=-20, My2=90, Hx2=-15, Hy2=20)
+for f, g in (("associada", dict(ax=.3, l=2.6, bx=.3, y=2.0, t=.8)), ("associada_viga", dict(ax=.3, l=2.6, bx=.3, y=2.0, t=.5, hv=.9, bv=.5)), ("associada_viga", dict(ax=.2, l=2.0, bx=2.6, y=2.0, t=.5, hv=.9, bv=.5)),
+             ("divisa", dict(ax=0, x1=1.4, y1=2.4, l=4, x2=2.2, y2=2.2, t1=.5, t2=.5, bv=.45, hv=.9))):
+    c = dupla(dict(forma=f, cx1=.3, cy1=.4, cx2=.4, cy2=.4, **g), cheia)
+    r = K.calcular(c)
+    e = K.esforcos(r["modelo"], r["comb"][0])
+    perto(f"{f}: M e V fecham na ponta", abs(e["M"][-1] + r["comb"][0]["m2"]) if f == "divisa" else abs(e["M"][-1]) + abs(e["V"][-1]), 0, 0.02)
+    perto(f"{f}: V é a derivada de M", float(np.trapezoid(e["V"], e["x"])) + r["comb"][0]["m1"] + (0 if f == "divisa" else r["comb"][0]["m2"]), e["M"][-1], 0.05)
+    a = K.armar(c)
+    r = K.calcular(a)
+    perto(f"{f}: armaduras calculadas pelo programa atendem", float(all(x["ok"] is not False for x in r["linhas"] if x["limite"] == 1.0)), 1, 0)
+    memoria_conjunto.documento(a, r, {})
+# espelhar a sapata associada não muda nada
+g = dict(forma="associada", ax=.3, l=2.6, bx=.9, y=2.0, t=.8, cx1=.3, cy1=.4, cx2=.4, cy2=.5)
+ge = dict(forma="associada", ax=.9, l=2.6, bx=.3, y=2.0, t=.8, cx1=.4, cy1=.5, cx2=.3, cy2=.4)
+inv = {**{f"{k}{i}": cheia[f"{k}{3 - i}"] for i in (1, 2) for k in ("N", "Mx", "Hy")}, **{f"{k}{i}": -cheia[f"{k}{3 - i}"] for i in (1, 2) for k in ("My", "Hx")}}
+a, b = K.calcular(dupla(g, cheia)), K.calcular(dupla(ge, inv))
+la, lb = ({x["id"]: x["valor"] or 0 for x in r["linhas"]} for r in (a, b))
+troca = {"faixa1": "faixa2", "faixa2": "faixa1", "puncao1": "puncao2", "puncao2": "puncao1"}
+perto("Associada espelhada: maior diferença", max(abs(la[k] - lb[troca.get(k, k)]) for k in la), 0, 2e-3)
+# o pilar interno não pode ser levantado pela viga
+r = K.calcular(dupla({**g8, "x1": 2.6}, dict(N1=900, N2=300)))
+perto("Tração na sapata interna é recusada", float(r["fora"] and "NBR 6122" in r["avisos"][0]), 1, 0)
+for p in sorted((RAIZ / "exemplos").glob("*.json")):
+    d = json.loads(p.read_text(encoding="utf-8"))
+    if K.eh(d):
+        perto(f"Exemplo {p.stem} atende", float(K.calcular(K.normalizar(d))["ok"]), 1, 0)
 print("Tudo certo." if not ruim else f"{ruim} ERRO(S)")
 sys.exit(bool(ruim))

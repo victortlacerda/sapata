@@ -3,11 +3,17 @@ from __future__ import annotations
 
 import math
 
+from . import calculo
+
 TOL = 2.0            # %
 
 
+def _br(v, n=2):
+    return f"{v:.{n}f}".replace(".", ",")
+
+
 def comparar(c, r, geo):
-    linhas, fora = [], []
+    linhas, fora, rigidez = [], [], ""
     if r["fora"]:
         return {"linhas": [], "fora": ["a resultante cai fora da base no cálculo próprio"], "confere": False, "nota": ""}
 
@@ -35,7 +41,11 @@ def comparar(c, r, geo):
         par("Resistência ao deslizamento Rdh (kN)", hor["Rh"], Rg)
         par("FS ao deslizamento", r["FS_h"], Rg / geo["H"], abs_=0.02)
     if zona:
-        rec = r["critica_s"]["rec"]
+        rec, g5 = r["critica_s"]["rec"], calculo.recalque(c, r["modelo"], r["critica_s"], True)
+        if (rec["px"], rec["py"]) != (g5["px"], g5["py"]):           # classificação diferente: compara com a regra do GEO5
+            rigidez = (f" Rigidez: com o Edef médio na zona de influência a sapata tem kx = {_br(rec['kx'])} e ky = {_br(rec['ky'])}, e o recalque é de {_br(rec['s'], 1)} mm. O GEO5 usa o Edef da primeira camada do perfil "
+                       f"({_br(g5['Edef_med'], 1)} MPa), embora a ajuda dele diga média até a zona de influência, e chega a kx = {_br(g5['kx'])} e ky = {_br(g5['ky'])}. A linha do recalque compara os dois pela regra do GEO5; vale o valor desta memória.")
+            rec = g5
         par("Recalque (mm)", rec["s"], geo["s"], 1, 0.11)
         par("Recalque no centro (mm)", rec["s_centro"], geo["s_centro"], 1, 0.11)
         par("Profundidade da zona de influência (m)", rec["zona"], geo["zona"], tol=4.0)
@@ -63,6 +73,7 @@ def comparar(c, r, geo):
     nota = (f"Tolerância de {TOL:.0f} % (3 % na capacidade de carga e na rotação e 4 % na zona de influência, que dependem da divisão numérica do solo) ou do arredondamento do relatório do GEO5. O GEO5 usa as cargas de cálculo como foram digitadas; por isso os esforços no "
             "concreto são comparados sem o γf = " + f"{gf:.2f}".replace(".", ",") + " que esta memória aplica no dimensionamento."
             + ("" if r["modelo"]["strip"] else " Na punção o GEO5 usa a taxa das barras em x na largura média da base; o dimensionamento usa a menor taxa das duas direções, e a comparação refaz a resistência com a taxa do GEO5."))
+    nota += rigidez
     if geo.get("nao_levados"):
         nota += " Itens do caso que não foram ao GEO5 e por isso não entram na comparação: " + "; ".join(geo["nao_levados"]) + "."
     return {"linhas": linhas, "fora": fora, "confere": not fora, "nota": nota}

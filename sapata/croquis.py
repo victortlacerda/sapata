@@ -218,8 +218,8 @@ def vista3d(c, m, arq):
         a = math.asin(max(-1.0, min(1.0, (yc - f[2]) / f[3])))
         return [(f[1] + f[3] * math.cos(t), f[2] + f[3] * math.sin(t)) for t in np.linspace(math.pi - a, 2 * math.pi + a, n)]
     vira = lambda f: ("ret", f[1], f[2], -f[4], -f[3]) if f[0] == "ret" else ("circ", f[1], -f[2], f[3])  # noqa: E731   (+y para o observador)
-    m = {**m, "py": -m["py"], "pilar": vira(m["pilar"]), "blocos": [{**b, "a": vira(b["a"]), "b": vira(b["b"])} for b in m["blocos"]]}
-    L, yc, d = max(m["X"], m["Y"]), m["py"], c["d"]
+    m = {**m, "py": -m["py"], "pilar": vira(m["pilar"]), "blocos": [{**b, "a": vira(b["a"]), "b": vira(b["b"])} for b in (m.get("pecas") or m["blocos"])]}
+    L, yc, d = m.get("L3") or max(m["X"], m["Y"]), m["py"], c["d"]
     x0, x1, yb, pr = -m["X"] / 2 - 0.5 * L, m["X"] / 2 + 0.5 * L, m["Y"] / 2 + 0.5 * L, 0.8 * L
     tg = math.tan(math.radians(c["s1"]))
     h = lambda x: d + tg * x  # noqa: E731
@@ -237,7 +237,11 @@ def vista3d(c, m, arq):
         if a > -pr and b < max(h(x0), h(x1)):
             face([(x0, yc, min(a, h(x0))), (x1, yc, min(a, h(x1))), (x1, yc, min(b, h(x1))), (x0, yc, min(b, h(x0)))], SOLOS[i % 6])
     topo = d + 0.35 * L
-    for bl in m["blocos"] + [S.bloco(m["t"], topo, m["pilar"])]:
+    if m.get("pecas"):
+        blocos = [{**b, "h1": topo} if b.get("pil") else b for b in m["blocos"]]
+    else:
+        blocos = m["blocos"] + [S.bloco(m["t"], topo, m["pilar"])]
+    for bl in blocos:
         A, B = pol(bl["a"], yc), pol(bl["b"], yc)
         cor, n = "#e4e6ea" if bl["h1"] == topo else CONC, len(A)
         bd = "#8a9099" if bl["a"][0] == "circ" else "black"
@@ -250,7 +254,8 @@ def vista3d(c, m, arq):
             face([(*A[3], bl["h0"]), (*A[0], bl["h0"]), (*B[0], bl["h1"]), (*B[3], bl["h1"])], "#9da2aa", "black", 0.9)
         face([(*p, bl["h1"]) for p in B], cor, "black", 0.7)
     z[0] += 1
-    ax.quiver(m["px"], m["py"], topo + 0.45 * L, 0, 0, -0.42 * L, color=TERRA, zorder=z[0] + 1)
+    for u in ([p["x"] for p in m["pilares"]] if m.get("pecas") else [m["px"]]):
+        ax.quiver(u, m["py"], topo + 0.45 * L, 0, 0, -0.42 * L, color=TERRA, zorder=z[0] + 1)
     ax.set(xlim=(x0, x1), ylim=(-m["Y"] / 2, yb), zlim=(-pr, topo + 0.45 * L))
     ax.set_box_aspect((x1 - x0, yb + m["Y"] / 2, pr + topo + 0.45 * L), zoom=1.25)
     ax.view_init(elev=24, azim=-120)

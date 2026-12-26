@@ -212,7 +212,7 @@ def preencher(t, c, log=print):
 
 def tem_dimensionamento(c):
     """O GEO5 não tem o quadro Dimensioning para as sapatas circulares."""
-    return c["geometria"]["forma"] not in ("circular", "step_circular")
+    return c["geometria"]["forma"] not in ("circular", "step_circular") and not c.get("so_solo")
 
 
 def dimensionamento(t, c):
@@ -246,7 +246,9 @@ def nao_levados(c):
     out = []
     if c["zona"] != "percentage":
         out.append("zona de influência pela resistência estrutural (o GEO5 calcula com 10 % de σor)")
-    if not tem_dimensionamento(c):
+    if c.get("so_solo"):
+        out.append("concreto (a sapata equivalente só confere o solo)")
+    elif not tem_dimensionamento(c):
         out.append("armadura e punção (o GEO5 não dimensiona sapata circular)")
     return out
 

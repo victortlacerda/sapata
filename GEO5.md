@@ -12,6 +12,8 @@ Load - LC, abre Bearing cap., Settlement e Dimensioning e salva o relatório em 
 - **Base circular:** quadrado de mesma área, tanto na área efetiva (lado − 2e; lado) quanto no recalque. O GEO5 não dimensiona a armadura dela.
 - **Earth resistance:** pressão na altura t do bloco da base (sem o degrau) vezes a menor dimensão da base. As opções "1/3 e 2/3" usam na conta os pesos 0,3 e 0,7.
 - **Recalque:** Boussinesq com a tensão de contato linear menos a geostática; ponto característico a 0,37 da dimensão.
+- **Rigidez da sapata no recalque (k):** a ajuda diz que Edef é a média até a zona de influência, mas o GEO5 2024 usa o da **primeira camada do perfil**, mesmo que a base esteja em outra camada
+  (casos ZA e ZB em `testes/geo5`). O módulo do concreto é o Eci (5600 √fck). O programa usa a média e o Ecs; quando a sapata sai rígida num e flexível no outro, a comparação é refeita pela regra do GEO5 e a memória avisa.
 - **Momento na sapata:** seção na face do pilar. A tensão é a de contato vezes (V − G)/V: o peso da terra não é descontado. O trapézio de tensões do balanço
   é tomado sempre com o valor maior na ponta, mesmo no lado em que ele fica junto ao pilar.
 - **Degrau e chanfro:** a seção fica na borda do degrau, com a altura só da base, e a punção usa essa borda como se fosse o pilar.

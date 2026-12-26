@@ -131,8 +131,10 @@ def _pontos_z(c, zmax, B):
     return out
 
 
-def recalque(c, m, b):
-    """Recalque no ponto representativo e rotação, para uma carga de serviço."""
+def recalque(c, m, b, como_geo5=False):
+    """Recalque no ponto representativo e rotação, para uma carga de serviço.
+
+    como_geo5: rigidez como o GEO5 a calcula de fato, com o Eci do concreto, o Edef da primeira camada do perfil e só a espessura t."""
     X, Y, D = m["X"], m["L"] if m["strip"] else m["Y"], m["X"]
     if m["circular"]:                                              # quadrado de mesma área (como no GEO5)
         X = Y = math.sqrt(m["area"])
@@ -170,7 +172,10 @@ def recalque(c, m, b):
     Em = float((Ed[:n] * h[:n]).sum() / h[:n].sum())
     Ecs = c["material"]["Ecs"] or ecs(c["material"]["fck"])
     t = m["t"]
-    kx, ky = (Ecs * 1e3 * t ** 3 / (Em * q ** 3) for q in ((D, D) if m["circular"] else (X, 1.0) if m["strip"] else (X, Y)))   # corrida: faixa de 1 m
+    tx = c.get("t_rig") or t                                         # com viga de rigidez: espessura de mesma inércia na direção x
+    if como_geo5:
+        Ecs, Em, tx = eci(c["material"]["fck"]), c["camadas"][0]["Edef"] * 1e3, t
+    kx, ky = (Ecs * 1e3 * h_ ** 3 / (Em * q ** 3) for h_, q in zip((tx, t), (D, D) if m["circular"] else (X, 1.0) if m["strip"] else (X, Y)))   # corrida: faixa de 1 m
     # ponto característico: 0,37 da dimensão a partir do eixo nas direções rígidas; centro nas flexíveis
     px, py = 0.37 * X if kx > 1 else 0.0, 0.37 * Y if ky > 1 else 0.0
     if px or py:
@@ -187,10 +192,14 @@ def recalque(c, m, b):
                        "ds": perfil["ds"].tolist(), "n": perfil["n"], "nome": [cm["nome"] for *_, cm in sub], "Eoed": (Eo / 1e3).tolist()}}
 
 
+def eci(fck):
+    """Módulo tangente inicial, NBR 6118, 8.2.8, com αE = 1,0; MPa."""
+    return 5600 * math.sqrt(fck) if fck <= 50 else 21500 * (fck / 10 + 1.25) ** (1 / 3)
+
+
 def ecs(fck):
     """Módulo secante do concreto, NBR 6118, 8.2.8, com αE = 1,0 (granito); MPa."""
-    eci = 5600 * math.sqrt(fck) if fck <= 50 else 21500 * (fck / 10 + 1.25) ** (1 / 3)
-    return min(0.8 + 0.2 * fck / 80, 1.0) * eci
+    return min(0.8 + 0.2 * fck / 80, 1.0) * eci(fck)
 
 
 def largura(m, eixo, u, s):
