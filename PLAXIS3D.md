@@ -64,7 +64,7 @@ estar na mesma cota.
 | Malha | preset + CoarsenessFactor nas sapatas, conferido no `echo` do servidor; se não pegar, avisa | validado com uma sapata |
 | Fases | Initial (K0) → Sapatas (peso próprio) → Carga (zera deslocamentos; passo máximo 1/n) | validado |
 | Curva | um ponto no centro de cada sapata, até 20 | validado com um ponto |
-| Pilares e paredes | superfície própria dentro da base, com a carga | rodou no PLAXIS real, com refino da malha nessas áreas |
+| Pilares e paredes | superfície própria dentro da base, com a carga | rodou no PLAXIS real; o refino próprio dessas áreas ainda não (ver *Malha sob os pilares*) |
 | Viga de equilíbrio | `beam` com `beammat` elástico; M2, M3, Q12 e Q13 na carga de serviço | rodou no PLAXIS real |
 | Placas | X, Y, Z, Uz, M11, M22 nos passos em volta da carga de serviço, com interpolação | rodou no PLAXIS real com uma sapata |
 
@@ -104,13 +104,37 @@ Todas as fases terminaram com LogInfo 0 e chegaram à carga máxima pedida.
 | `divisa_viga.json` | 600 kN na divisa e 1.000 kN na interna | 15,5 e 15,9 mm |
 | `corrida_trecho.json` | 180 kN/m | 20,0 mm |
 
-Associada, divisa e corrida são da segunda rodada, já com o refino nos pilares e na parede. Ele mudou o recalque em menos de 1 %
-(17,37 para 17,28 mm na associada; 20,14 para 20,02 mm na corrida). Na corrida, a carga a 10 % de B não saiu porque a curva terminou
-em 119,88 mm, e o limite é 120 mm.
+Associada, divisa e corrida são da segunda rodada. Na corrida, a carga a 10 % de B não saiu porque a curva terminou em 119,88 mm, e o
+limite é 120 mm.
+
+### Malha sob os pilares: falta uma rodada
+
+**As duas rodadas reais não provam que os momentos junto ao pilar estão certos.** O refino foi aceito, mas não mudou a malha ali, porque
+o elemento pedido era maior que o lado do pilar. Nós contados na malha gravada pelo PLAXIS (`data.mesh.plxml`):
+
+| Área de carga | Nós, 1ª → 2ª rodada | Elemento pedido na 2ª |
+|---|---|---|
+| Associada, P1 (0,30 × 0,30 m) | 9 → 9 | 0,57 m |
+| Associada, P2 (0,30 × 0,50 m) | 9 → 9 | 0,57 m |
+| Divisa, P1 (0,30 × 0,30 m) | 16 → 16 | 0,36 m |
+| Corrida, parede (2,00 × 0,20 m) | 91 → 99 | 0,19 m |
+
+Nove nós são dois triângulos, a malha mínima. Na divisa, a malha inteira ficou igual. O que isso afeta:
+
+- **Não use ainda** o maior |M11| e |M22| da associada (138 e 126 kNm/m), da S1 da divisa (192 e 181 kNm/m) e da corrida (6 e 27 kNm/m),
+  nem o V do PLAXIS na viga junto ao pilar (205 kN). A armadura da viga usa o V da estática (464 kN), que não depende da malha.
+- O maior M da viga fica na borda da sapata, longe do pilar, e bate com a estática e com a conta independente.
+- Recalque, giro e curva dependem mais da malha do solo e da sapata inteira; ainda não foram comparados com uma malha mais fina.
+- Nas isoladas a carga cobre a base toda, então não há área de pilar.
+
+Agora cada área de pilar ou parede tem refino próprio (`refino_pilares`). Em branco, é automático: elemento de 1/3 do menor lado. O
+resultado mostra os nós e o tamanho do elemento em cada área e avisa quando há menos de dois elementos no menor lado. **Isso só foi
+testado com PLAXIS simulado.** O tamanho pedido é fator × fator da malha geral × diagonal do modelo, conferido com o
+`data.mesher3d.log` das rodadas reais.
 
 O que as rodadas mostraram sobre os nomes do PLAXIS:
 
-- **Refino.** No modo Mesh, `Polygon_N` é um grupo de pedaços. O da base é `Polygon_1_1`; o da área do pilar é
+- **Nome dos pedaços.** No modo Mesh, `Polygon_N` é um grupo de pedaços. O da base é `Polygon_1_1`; o da área do pilar é
   `Polygon_1_Polygon_2_1`, e `Polygon_2_1` não existe. O programa pergunta ao grupo quais são os pedaços.
 - **Fase Carga no Output.** O nome vem com sufixo (`Carga [Phase_2]`), que o programa ignora.
 - **`activate`** da placa, da viga e das cargas só é aceito com o objeto buscado de novo em `g_i` (opção 2 de `api.ativar`).

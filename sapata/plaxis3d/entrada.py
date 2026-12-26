@@ -32,7 +32,9 @@ MODELO = {
     "passos": 30,             # mínimo de passos na fase Carga
     "malha": "medium",
     "refino": 0.25,           # CoarsenessFactor da superfície das sapatas (1 = sem refino)
+    "refino_pilares": None,   # o mesmo nas áreas de pilar e parede; None = automático, conforme o lado de cada uma
 }
+REFINO_MIN = 0.035            # menor fator pedido ao PLAXIS
 
 
 TIPOS = ("isolada", "divisa", "associada", "corrida")
@@ -181,12 +183,37 @@ def _dominio(caso):
             "profundidade": math.ceil(max(max(-s["cz"] for s in caso["sapatas"]) + 4 * lado, 5.0))}
 
 
+# ---------------------------------------------------------------------- malha
+def elemento_global(caso, dom):
+    """Tamanho de elemento que o PLAXIS pede com CoarsenessFactor 1 (m): fator da malha × diagonal do modelo. Confere com o
+    data.mesher3d.log das rodadas reais (2,294 m na associada e 1,444 m na divisa)."""
+    return EE.PRESETS_MALHA[caso["modelo"]["malha"]] * math.sqrt(
+        (dom["xmax"] - dom["xmin"]) ** 2 + (dom["ymax"] - dom["ymin"]) ** 2 + dom["profundidade"] ** 2)
+
+
+def refino_area(caso, dom, p):
+    """CoarsenessFactor da área de um pilar ou parede: o informado ou, no automático, o que dá 1/3 do menor lado."""
+    m = caso["modelo"]
+    f = m["refino_pilares"] or max(REFINO_MIN, min(m["refino"], min(p["a"], p["b"]) / 3 / elemento_global(caso, dom)))
+    return round(f, 4)
+
+
+def elemento_lido(nos, a, b):
+    """Tamanho médio de elemento (m) numa área a × b com `nos` nós: com triângulos de 6 nós, nós = (2a/h + 1)(2b/h + 1)."""
+    if nos < 9:
+        return max(a, b)
+    k = 4 * a * b
+    return k / (math.sqrt((a + b) ** 2 + k * (nos - 1)) - (a + b))
+
+
 # ---------------------------------------------------------------------- conferências e derivados
 def conferir(caso, dom):
     P, m, sap = [], caso["modelo"], caso["sapatas"]
     for c in caso["camadas"]:
         P += [f"camada {c['nome']}: {x}" for x in CL.problemas_camada(c, exige_estaca=False)]
     for k, v in m.items():
+        if k == "refino_pilares" and v is None:
+            continue
         if k != "malha" and (isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)):
             P.append(f"{k} não é número")
     if P:
@@ -197,7 +224,7 @@ def conferir(caso, dom):
         P.append("fck precisa ficar entre 10 e 50 MPa")
     if m["fator_carga"] < 1:
         P.append("o fator nas cargas precisa ser >= 1")
-    if m["passos"] < 1 or not 0 < m["refino"] <= 1 or not 0 <= m["nu"] < 0.5 or m["gamma_concreto"] <= 0:
+    if m["passos"] < 1 or not 0 < m["refino"] <= 1 or not 0 < (m["refino_pilares"] or 1) <= 1 or not 0 <= m["nu"] < 0.5 or m["gamma_concreto"] <= 0:
         P.append("passos >= 1, refino entre 0 e 1, Poisson do concreto entre 0 e 0,5 e peso do concreto > 0")
     nomes = [s["nome"] for s in sap]
     for n in sorted({n for n in nomes if nomes.count(n) > 1}):
@@ -351,6 +378,13 @@ def avisos(caso, dom, vs=()):
                  "confira se a profundidade do modelo basta.")
     if caso["modelo"]["refino"] > 0.5:
         A.append("refino acima de 0,5: malha grossa sob as sapatas superestima a capacidade de carga.")
+    grossas = [f"{s['nome']} {p['nome']}" for s in sap for p in s.get("pilares") or [] if p["carga_kN"] > 0
+               and refino_area(caso, dom, p) * elemento_global(caso, dom) > 0.5 * min(p["a"], p["b"]) * 1.001]
+    if grossas:
+        A.append(f"malha grossa na área de carga de {', '.join(grossas[:8])}{'…' if len(grossas) > 8 else ''}: o elemento pedido passa "
+                 "da metade do lado, e os momentos na placa e o cortante da viga junto ao pilar ficam sem conferência. "
+                 + ("Diminua o refino nos pilares ou deixe em branco (automático)." if caso["modelo"]["refino_pilares"]
+                    else "Escolha uma malha mais fina."))
     if len(sap) > 20:
         A.append("mais de 20 sapatas: a curva carga × recalque sai só para as 20 primeiras.")
     return A
@@ -369,7 +403,7 @@ def derivados(caso):
         nome = mats.setdefault((s["d"], g), f"Sapata_{len(mats) + 1}")
         area, F = s["L"] * s["W"], s["carga_kN"] * m["fator_carga"]
         # onde a carga entra: a base toda (isolada) ou a área de cada pilar ou parede
-        onde = [dict(p, F=p["carga_kN"] * m["fator_carga"], q=p["carga_kN"] * m["fator_carga"] / (p["a"] * p["b"]))
+        onde = [dict(p, refino=refino_area(caso, dom, p), F=p["carga_kN"] * m["fator_carga"], q=p["carga_kN"] * m["fator_carga"] / (p["a"] * p["b"]))
                 for p in s.get("pilares") or []]
         sap.append(dict(s, area=area, F=F, q=F / area, q_servico=s["carga_kN"] / area, material=nome, pilares=onde))
     return {"dominio": dom, "camadas": cams, "E": E, "sapatas": sap, "vigas": vs, "fator_malha": EE.PRESETS_MALHA[m["malha"]],
@@ -382,7 +416,9 @@ def resumo(caso, der):
     L = [f"Caso: {caso['id']}   ({len(der['sapatas'])} sapatas)",
          f"Domínio: x {br(d['xmin'])} a {br(d['xmax'])}, y {br(d['ymin'])} a {br(d['ymax'])}, profundidade "
          f"{br(d['profundidade'])} m;  NA em z = {br(caso['nivel_agua'])} m",
-         f"Malha {m['malha']} ({br(der['fator_malha'], 3)}), refino nas sapatas {br(m['refino'], 3)}", "Camadas:"]
+         f"Malha {m['malha']} ({br(der['fator_malha'], 3)}), refino nas sapatas {br(m['refino'], 3)}"
+         + (f", nas áreas de pilar e parede {', '.join(br(f, 3) for f in fs)}" if (fs := sorted({p["refino"] for s in der["sapatas"] for p in s["pilares"]})) else ""),
+         "Camadas:"]
     for c in der["camadas"]:
         L.append(f"  {c['nome'][:22]:<22} z {br(c['z_topo'])} a {br(c['z_base'])}  γ {br(c['gamma_unsat'], 1)}/"
                  f"{br(c['gamma_sat'], 1)}")

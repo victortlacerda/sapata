@@ -120,7 +120,7 @@ checar(perto(real["xmin"], -5.4), "corrida com comprimento real: pontas livres")
 recusa(muda(COR, lambda s: s[0].update(tipo="xis")), "desconhecido", "tipo desconhecido: recusa")
 
 # ---------------------------------------------------------------------- PLAXIS falso
-MOD = {"d": None}
+MOD = {"d": None, "malha": 2}          # malha = elementos por lado de pilar no Output falso
 
 
 def linhas(self, passo, tipo, loc):
@@ -138,6 +138,11 @@ def linhas(self, passo, tipo, loc):
         for u in (-.5, -.25, 0, .25, .5):
             for w in (-.5, 0, .5):
                 x, y = s["x"] + u * s["L"], s["y"] + w * s["W"]
+                out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": 9 * m, "M22": 5 * m}[k])
+        for p in s["pilares"]:                              # nós das áreas de carga, repetidos como no getresults por elemento
+            nx, ny = (max(2, round(2 * MOD["malha"] * q / min(p["a"], p["b"]))) for q in (p["a"], p["b"]))
+            for i in 2 * list(range((nx + 1) * (ny + 1))):
+                x, y = p["x"] + p["a"] * (i % (nx + 1) / nx - .5), p["y"] + p["b"] * (i // (nx + 1) / ny - .5)
                 out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": 9 * m, "M22": 5 * m}[k])
     return out
 
@@ -200,7 +205,7 @@ checar(len(sup) == 3 and {tuple(round(x, 6) for x in p[:2]) for p in sup[1]} == 
 checar(perto(sets["SurfaceLoad_1"]["sigz"], -3 * 600 / .09) and perto(sets["SurfaceLoad_2"]["sigz"], -3 * 1000 / 5.76), "cargas originais dos pilares, sem somar a redistribuição")
 checar(("Beam_1", "Phase_1") in ativos() and {k for k in sets if k.startswith("Polygon")} == {"Polygon_1_1", "Polygon_1_Polygon_2_1", "Polygon_3_1"}, "viga entra na fase Sapatas; refino nos pedaços que existem no modo Mesh")
 lg = json.load(open(pasta / "modelo_info.json", encoding="utf-8"))["log_api"]
-checar("refino S1 P1: Polygon_2 = Polygon_1_Polygon_2_1" in lg and not any("[ignorado]" in x for x in lg), "refino da área do pilar aceito e registrado com o nome do pedaço")
+checar("refino S1 P1: Polygon_2 = Polygon_1_Polygon_2_1, fator 0.0693" in lg and sets["Polygon_1_1"]["CoarsenessFactor"] == .25 and not any("[ignorado]" in x for x in lg), "refino da área do pilar aceito e registrado com o nome do pedaço")
 lx = json.load(open(pasta / "extracao_log.json", encoding="utf-8"))
 checar(not any("[ignorado]" in x for x in lx), "fase Carga achada no Output com o nome interno")
 esf = (pasta / "sapatas_vigas_esforcos.csv").read_text(encoding="utf-8-sig").splitlines()
@@ -220,10 +225,26 @@ checar(achar_fase(lg, fs, "Carga") is fs[1] and not lg and achar_fase(lg, fs[::2
 cod, ra, _, sets = roda(ASS)
 checar(cod == 0 and [c[0] for c in F.LOG].count("surfload") == 2 and perto(sets["SurfaceLoad_2"]["sigz"], -3 * 700 / .15), "associada: uma carga por pilar")
 pr = ra["resumo"][0]["pilares"]
-checar(perto(pr[1]["recalque_mm"] - pr[0]["recalque_mm"], 2.2 / 3, 1e-3) and ra["distorcao"]["a"] == "S1 P1", "associada: recalque em cada pilar e distorção entre eles")
+checar(perto(pr[1]["recalque_mm"] - pr[0]["recalque_mm"], (ASS["sapatas"][0]["pilares"][1]["dx"] - ASS["sapatas"][0]["pilares"][0]["dx"]) / 3, 1e-3) and ra["distorcao"]["a"] == "S1 P1", "associada: recalque em cada pilar e distorção entre eles")
 cod, rc, _, sets = roda(COR)
 cont = next(c for c in F.LOG if c[0] == "contorno")[1]
 checar(cod == 0 and (cont[0], cont[2]) == (0, 2) and rc["resumo"][0]["tipo"] == "corrida", "corrida: contorno do modelo nas pontas do trecho")
+
+# ---------------------------------------------------------------------- malha nas áreas de carga
+eg = {n: E.elemento_global({"modelo": {"malha": "medium"}}, der(c)["dominio"]) for n, c in (("a", ASS), ("d", DIV))}
+checar(perto(eg["a"], 2.29395, 1e-5) and perto(eg["d"], 1.44378, 1e-5), "tamanho de elemento igual ao do log do PLAXIS real (associada e divisa)")
+fs = [p["refino"] for p in der(ASS)["sapatas"][0]["pilares"]] + [der(COR)["sapatas"][0]["pilares"][0]["refino"]]
+checar(perto(fs[0] * eg["a"], .1, 2e-3) and fs[0] == fs[1] and fs[2] < .25, f"refino automático: 1/3 do menor lado do pilar ou da parede {fs}")
+fixo = dict(copy.deepcopy(ASS), modelo_sapatas=dict(ASS.get("modelo_sapatas") or {}, refino_pilares=.25))
+checar(any("malha grossa na área de carga" in a for a in der(fixo)["avisos"]) and not any("malha grossa" in a for a in der(ASS)["avisos"]), "refino informado insuficiente: avisa antes de rodar; automático não")
+recusa(dict(fixo, modelo_sapatas={"refino_pilares": 1.5}), "refino entre 0 e 1", "refino nos pilares fora da faixa: recusa")
+checar(perto(E.elemento_lido(25, .3, .3), .15) and perto(E.elemento_lido(9, .3, .3), .3), "tamanho de elemento pela contagem de nós")
+ml = ra["resumo"][0]["malha"]
+checar([a["nos"] for a in ml] == [25, 40] and all(a["ok"] for a in ml) and not any("malha grossa" in a for a in ra["avisos"]), f"conta os nós distintos em cada pilar {ml}")
+MOD["malha"] = 1
+rg = roda(ASS)[1]
+checar([a["nos"] for a in rg["resumo"][0]["malha"]][0] == 9 and any("malha grossa" in a and "S1 P1 (9 nós" in a for a in rg["avisos"]), "9 nós no pilar, como na rodada real: avisa")
+MOD["malha"] = 2
 
 # ---------------------------------------------------------------------- tela
 try:
@@ -276,7 +297,19 @@ else:
         checar("600 → 682" in tx and "φ" in tx and "Armadura de S1–S2" in tx, "resultado mostra redistribuição, esforços e armadura")
         if foto:
             pg.screenshot(path=foto + "_res_divisa.png", full_page=True)
+        checar("S1 P1, 25 nós" in pg.inner_text("#notaMalha") and "grossa" not in pg.inner_text("#notaMalha"), "tela mostra a malha no pilar")
+        pg.evaluate("r => mostrarResultado(r)", dict(rg, id="grossa"))
+        checar("(grossa)" in pg.inner_text("#notaMalha"), "tela marca a malha grossa no pilar")
+        velho = copy.deepcopy(rd)
+        for q in velho["resumo"]:
+            q.pop("malha")
+        pg.evaluate("r => mostrarResultado(r)", dict(velho, id="antiga"))
+        checar("não conferida nesta rodada" in pg.inner_text("#notaMalha"), "resultado antigo: diz que a malha não foi conferida")
         pg.click("[data-fechar]")
+        pg.evaluate("c => __app.carregarContrato(c)", fixo)
+        a1 = pg.evaluate("contrato().modelo_sapatas.refino_pilares")
+        pg.evaluate("c => __app.carregarContrato(c)", DIV)
+        checar(a1 == .25 and pg.evaluate("contrato().modelo_sapatas.refino_pilares") is None and pg.input_value("#sap_refino_pilares") == "", "refino nos pilares vai e volta no JSON; em branco é automático")
         # nova de cada tipo pelo clique
         pg.evaluate("__app.S.elementos.length = 0; refreshAll()")
         for i, t in enumerate(("isolada", "divisa", "associada", "corrida")):

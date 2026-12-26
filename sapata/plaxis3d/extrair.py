@@ -19,7 +19,7 @@ import os
 from .base.api import opcional, tentar
 from .base.extrair import Extrator, _n, _vals, mstage
 
-from .entrada import br, dentro
+from .entrada import br, dentro, elemento_lido
 from .viga import dimensionar, txt_armadura
 
 
@@ -85,6 +85,7 @@ class ExtratorSapatas(Extrator):
         passos = [(mstage(p), p) for p in list(self.fase.Steps.value)]
         ult = self._placas(passos[-1][1])
         self.vigas = {}
+        self.malha = {s["nome"]: malha_areas(s, ult[s["nome"]]) for s in self.info["sapatas"]}
         fim = {s["nome"]: self._medidas(s, ult[s["nome"]]).get("centro_mm") for s in self.info["sapatas"]}
         alvo, depois = 1.0 / self.info["fator"], None
         antes = (0.0, None)
@@ -145,7 +146,7 @@ class ExtratorSapatas(Extrator):
         return out
 
     def extrair(self, pasta):
-        self.avisos, self.vigas = [], {}
+        self.avisos, self.vigas, self.malha = [], {}, {}
         self.abrir_output()
         self.eco("    lendo as curvas")
         curva = opcional(self.log, "curva", self.curva) or []
@@ -167,6 +168,13 @@ class ExtratorSapatas(Extrator):
                                "ligada à sapata errada. Confira no Output antes de usar.")
         ms = max([r["SumMstage"] for r in curva], default=None)
         res = resumo(self.info, curva, serv)
+        grossas = []
+        for r in res:
+            r["malha"] = self.malha.get(r["sapata"]) or []
+            grossas += [f"{r['sapata']} {a['nome']} ({a['nos']} nós, elemento de {br(a['elemento_m'])} m)" for a in r["malha"] if not a["ok"]]
+        if grossas:
+            self.avisos.append(f"malha grossa na área de carga de {', '.join(grossas[:6])}{'…' if len(grossas) > 6 else ''}: não use o maior "
+                               "|M11| e |M22| dessas sapatas, nem o cortante da viga no pilar, sem comparar com uma malha mais fina.")
         par = distorcao(self.info["sapatas"], {r["sapata"]: r for r in res})
         vigas = resumo_vigas(self.info, self.vigas)
         sem = [v["viga"] for v in vigas if v["M_modelo"] is None]
@@ -182,6 +190,19 @@ class ExtratorSapatas(Extrator):
         with open(os.path.join(pasta, "extracao_log.json"), "w", encoding="utf-8") as fh:
             json.dump(self.log, fh, ensure_ascii=False, indent=1)
         return arqs
+
+
+def malha_areas(s, nos):
+    """Nós distintos da placa em cada área de pilar ou parede. Com menos de dois elementos no menor lado, a malha não resolve
+    os picos sob a carga: em 26/12/2026 as rodadas reais da associada tinham 9 nós por pilar (dois triângulos)."""
+    out, pts = [], {(round(n[0], 4), round(n[1], 4)) for n in nos}
+    for p in (s.get("pilares") or []) if pts else []:
+        if p["F"] > 0:
+            area = {"x": p["x"], "y": p["y"], "L": p["a"], "W": p["b"], "rot_graus": s["rot_graus"]}
+            n = sum(dentro(area, x, y, 2e-3) for x, y in pts)
+            h = elemento_lido(n, p["a"], p["b"])
+            out.append({"nome": p["nome"], "nos": n, "elemento_m": h, "ok": h <= 0.55 * min(p["a"], p["b"])})
+    return out
 
 
 def resumo_vigas(info, lidas):
@@ -253,7 +274,7 @@ def gravar(pasta, curva, res, vigas=(), esforcos=None):
         tabela("sapatas_curva.csv", ["sapata", "passo", "SumMstage", "carga_kN", "recalque_mm"],
                [[r["ponto"], r["passo"], _n(r["SumMstage"]), _n(r["carga_kN"], 1), _n(r["recalque_mm"], 3)] for r in curva])
         arqs.update(grafico(pasta, curva))
-    cols = [k for k in res[0] if k not in ("sapata", "tipo", "pilares")]
+    cols = [k for k in res[0] if k not in ("sapata", "tipo", "pilares", "malha")]
     tabela("sapatas_resumo.csv", ["sapata", "tipo"] + cols, [[r["sapata"], r["tipo"]] + [_n(r[c], 2) for c in cols] for r in res])
     pil = [[r["sapata"], p["nome"], _n(p["recalque_mm"], 2)] for r in res for p in r["pilares"]]
     if pil:

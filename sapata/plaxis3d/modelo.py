@@ -63,7 +63,7 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
                 if not lidos or any(abs(float(x) - valor) > 1e-9 for x in lidos):
                     raise RuntimeError(f"{alvo}: refino não confirmado (lido {lidos})")
                 nomes.append(alvo)
-            self.log.append(f"refino {nome}: {n} = {', '.join(nomes)}")
+            self.log.append(f"refino {nome}: {n} = {', '.join(nomes)}, fator {valor:g}")
             return nomes
         return opcional(self.log, f"refino {nome}", lambda: aplicar(lambda: folhas(getattr(g, n))),
                         lambda: aplicar(lambda: [getattr(g, n + "_1")]))
@@ -134,7 +134,7 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
                 for p in s["pilares"]:
                     if p["F"] > 0:
                         area = lista(g.surface(*[(x, y, s["cz"]) for x, y in reversed(p["cantos"])]))[0]
-                        internas.append((f"{s['nome']} {p['nome']}", area))
+                        internas.append((f"{s['nome']} {p['nome']}", area, p["refino"]))
                         nomes["pilares"][p["nome"]] = {"superficie": nome_de(area),
                                                        "carga": self._carga(f"{s['nome']} {p['nome']}", area, p["q"])}
             elif s["F"] > 0:
@@ -151,10 +151,11 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
             if sem:
                 self.avisos.append(f"o refino da malha não foi confirmado em {', '.join(sem[:8])}{'…' if len(sem) > 8 else ''}: "
                                    "a capacidade de carga pode sair superestimada. Confira o CoarsenessFactor no modo Mesh.")
-            sem = [nome for nome, p in internas if not self._refinar(p, nome, m["refino"])]
-            if sem:
-                self.avisos.append(f"o refino da malha não foi confirmado na área de carga de {', '.join(sem[:8])}"
-                                   f"{'…' if len(sem) > 8 else ''}: os momentos perto do pilar ou da parede podem sair imprecisos.")
+        # depois da base, porque o grupo dela inclui os pedaços das áreas de pilar e parede
+        sem = [nome for nome, p, f in internas if f < 1 and not self._refinar(p, nome, f)]
+        if sem:
+            self.avisos.append(f"o refino da malha não foi confirmado na área de carga de {', '.join(sem[:8])}"
+                               f"{'…' if len(sem) > 8 else ''}: os momentos perto do pilar ou da parede podem sair imprecisos.")
         tentar(log, "mesh", lambda: g.mesh(der["fator_malha"]), lambda: g.mesh("Coarseness", der["fator_malha"]))
 
         pontos = [{"alvo": s["nome"], "x": s["x"], "y": s["y"], "z": s["cz"]} for s in der["sapatas"][:MAX_CURVAS]]
