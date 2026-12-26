@@ -129,7 +129,10 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
   "Ligação da viga com a placa".
 - **Isoladas sem a seção do pilar, como a S2 da divisa: não use para armadura.** A carga entra por igual na base toda e a flexão do pilar não
   aparece: a S2 dá 17 kNm/m, e o balanço de 1,2 m com 174 kPa daria 125.
-- **Isolada com a seção do pilar** (`isolada_pilar.json`): a carga entra na área dele. Testada só com PLAXIS simulado; falta a rodada real.
+- **Isolada com a seção do pilar: some 10 %.** Em `isolada_pilar.json` (400 kN, pilar 0,30 × 0,30 m), o PLAXIS real deu 89,7 / 88,9 kNm/m no
+  automático (65 nós) e 90,1 / 89,8 com 0,035 (189 nós), com recalque de 9,93 e 9,94 mm. Uma conta independente (placa em elementos
+  finitos) deu 89,9 com o solo como semiespaço elástico e 78,9 com o solo como molas. As molas dão pressão quase uniforme; no solo contínuo
+  a pressão cresce nas bordas e o momento sobe. Por isso, não confira o PLAXIS com um modelo de molas esperando o mesmo momento.
 - **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
   malha ainda manda no resultado.
 
