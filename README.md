@@ -38,7 +38,7 @@ Limites: os dois pilares e a viga de equilíbrio ou de rigidez ficam no meio da 
 
 ## Conferência
 
-`python testes/testar.py` roda as conferências. Vinte e dois relatórios reais do GEO5, com os dez tipos de sapata, estão em `testes/geo5`, e o cálculo próprio tem de
+`python testes/testar.py` roda as conferências. Vinte e oito relatórios reais do GEO5, com os dez tipos de sapata e as sapatas equivalentes da de divisa e da associada, estão em `testes/geo5`, e o cálculo próprio tem de
 bater com todos: tolerância de 2 %, com 3 % na capacidade de carga e na rotação e 4 % na zona de influência.
 
 As regras de cálculo e o que o GEO5 faz em cada uma estão em `GEO5.md`.

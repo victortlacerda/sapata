@@ -77,6 +77,10 @@ for rel in sorted((Path(__file__).resolve().parent / "geo5").glob("*_rel.txt")):
     k = conferir.comparar(c, calculo.calcular(c), g)
     memoria.documento(c, calculo.calcular(c), {}, None, k)              # o texto da memória tem de montar em todos os tipos
     perto(f"GEO5 {rel.stem[:-4]}: {len(k['linhas'])} valores {k['fora'] or ''}", len(k["fora"]), 0, 0)
+# rígida para o GEO5 e flexível pelo Edef médio: a comparação usa a regra do GEO5 e avisa na nota
+c.pop("t_rig")
+k = conferir.comparar(c, calculo.calcular(c), g)
+perto(f"Rigidez pela regra do GEO5 {k['fora'] or ''}", float(k["confere"] and "primeira camada" in k["nota"]), 1, 0)
 # sapata de divisa com viga de equilíbrio e sapata associada: exemplos 8 e 9 de Bastos (UNESP, 2023)
 from sapata import conjunto as K, memoria_conjunto  # noqa: E402
 import numpy as np  # noqa: E402

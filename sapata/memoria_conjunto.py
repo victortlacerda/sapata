@@ -337,7 +337,8 @@ def documento(c, r, figs, comp=None):
                 if e["geo"]["fotos"].get(k):
                     d.img(e["geo"]["fotos"][k], f"GEO5 Spread Footing: {leg}" + (f" ({e['nome'].lower()})" if len(r["eq"]) > 1 else ""), "GEO5 2024, Fine")
             d.tab(["Grandeza", "Este cálculo", "GEO5", "Diferença"], [[x["nome"], br(x["app"], x["casas"]), br(x["geo5"], x["casas"]), br(x["dif"], 1) + " %"] for x in e["comp"]["linhas"]], e["comp"]["nota"], "Este cálculo × GEO5" + (f": {e['nome'].lower()}" if len(r["eq"]) > 1 else ""))
-        d.p("**Os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
+        d.p("**No que foi comparado, os dois cálculos conferem dentro da tolerância.**" if comp["confere"] else "**Há diferença acima da tolerância: " + "; ".join(comp["fora"]) + ".**")
+        d.p(NOTA_GEO5[m["forma"]])
     d.referencias(refs + ([M.VESIC] if c["metodo"] == "Vesic" else []))
     return d
 

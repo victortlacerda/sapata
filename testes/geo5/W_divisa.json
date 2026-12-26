@@ -1,0 +1,113 @@
+{
+ "nome": "Sapata de divisa com viga de equilíbrio, exemplo - Sapata 1 (divisa)",
+ "obra": "Obra exemplo",
+ "autor": "",
+ "geometria": {
+  "forma": "centric",
+  "pilar": "ret",
+  "x": 1.4,
+  "y": 2.6,
+  "cx": 0.3,
+  "cy": 0.3,
+  "t": 0.6
+ },
+ "camadas": [
+  {
+   "nome": "Areia argilosa",
+   "gamma": 18.0,
+   "gamma_sat": 20.0,
+   "espessura": 3.0,
+   "phi": 28.0,
+   "c": 8.0,
+   "Edef": 20.0,
+   "nu": 0.3,
+   "beta": 0.7428571428571429,
+   "Eoed": 26.923076923076923,
+   "z_topo": 0.0,
+   "z_base": 3.0
+  },
+  {
+   "nome": "Areia compacta",
+   "gamma": 19.0,
+   "gamma_sat": 21.0,
+   "espessura": 0.0,
+   "phi": 34.0,
+   "c": 0.0,
+   "Edef": 45.0,
+   "nu": 0.3,
+   "beta": 0.7428571428571429,
+   "Eoed": 60.57692307692307,
+   "z_topo": 3.0,
+   "z_base": 1000000000.0
+  }
+ ],
+ "hz": 1.5,
+ "d": 1.5,
+ "s1": 0.0,
+ "s2": 0.0,
+ "gama_reaterro": 18.0,
+ "na": 4.0,
+ "nip": 1000.0,
+ "contato": {
+  "tipo": "profile"
+ },
+ "cargas": [
+  {
+   "nome": "Carga 1",
+   "tipo": "design",
+   "N": 684.0914013364779,
+   "Mx": 10.0,
+   "My": 6.0,
+   "Hx": 10.0,
+   "Hy": 0.0
+  },
+  {
+   "nome": "Carga 2",
+   "tipo": "design",
+   "N": 670.2549233490565,
+   "Mx": 2.4000000000000004,
+   "My": -6.0,
+   "Hx": -10.0,
+   "Hy": 8.0
+  },
+  {
+   "nome": "Carga 1 serviço",
+   "tipo": "service",
+   "N": 684.0914013364779,
+   "Mx": 10.0,
+   "My": 6.0,
+   "Hx": 10.0,
+   "Hy": 0.0
+  }
+ ],
+ "metodo": "Standard approach",
+ "FS_v": 3.0,
+ "FS_h": 1.5,
+ "e_adm": 0.333,
+ "frente": "not considered",
+ "geost": "from finished grade",
+ "zona": "percentage",
+ "kappa1": true,
+ "kappa2": true,
+ "pct": 10.0,
+ "s_max": 25.0,
+ "rot_max": null,
+ "material": {
+  "gama_conc": 25.0,
+  "fck": 25.0,
+  "fyk": 500.0,
+  "gama_c": 1.4,
+  "gama_s": 1.15,
+  "gama_f": 1.4,
+  "Ecs": null
+ },
+ "armadura": {
+  "nx": 10,
+  "ny": 10,
+  "phi_x": 10.0,
+  "phi_y": 10.0,
+  "cob_x": 45.0,
+  "cob_y": 55.0
+ },
+ "so_solo": true
+}

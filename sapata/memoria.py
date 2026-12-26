@@ -186,7 +186,8 @@ def _recalque(d, c, r, figs):
     d.p(f"Da tensão de contato desconta-se a geostática no fundo, σ0 = {br(x['s0'])} kPa. O restante se distribui no solo pela solução de Boussinesq."
         + (f" A corrida entra com o comprimento de {br(m['L'])} m." if m["strip"] else " A base circular entra como o quadrado de mesma área." if m["circular"] else ""))
     d.eq(rf"k=\frac{{E_{{cs}}}}{{E_{{def,m}}}}\left(\frac{{t}}{{l}}\right)^3:\qquad k_x={tx(x['kx'])}" + rf"\qquad k_y={tx(x['ky'])}")
-    d.p(f"Ecs = {br(x['Ecs'], 0)} MPa e Edef médio de {br(x['Edef_med'], 1)} MPa. "
+    d.p(f"Ecs = {br(x['Ecs'], 0)} MPa e Edef médio de {br(x['Edef_med'], 1)} MPa na zona de influência. "
+        + (f"Na direção x a sapata trabalha com a viga de rigidez, e t é a espessura de mesma inércia da seção em T: {br(c['t_rig'], 3)} m. " if c.get("t_rig") else "")
         + ("Com k > 1 a sapata é rígida, e o recalque é o do ponto característico, a 0,37 da dimensão a partir do centro: "
            f"({br(x['px'], 3)}; {br(x['py'], 3)}) m." if x["px"] or x["py"] else "Com k ≤ 1 a sapata é flexível, e o recalque é o do centro."))
     d.eq(r"s=\sum\frac{\sigma_{z,i}\,h_i}{E_{oed,i}}" if c["zona"] == "percentage" else r"s=\sum\frac{(\sigma_{z,i}-m_i\,\sigma_{or,i})\,h_i}{E_{oed,i}}")

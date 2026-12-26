@@ -218,6 +218,12 @@ def equivalentes(c, m, comb):
         else:                                                      # o concreto destas é calculado aqui; as barras só completam o caso
             d["armadura"] = {"nx": 10, "ny": 10, "phi_x": 10.0, "phi_y": 10.0, "cob_x": ar["cob"], "cob_y": ar["cob"] + 10}
         d["so_solo"] = not inteira
+        if m["forma"] == "associada_viga":                         # inércia da seção em T (sapata e viga) na direção x
+            a1, a2, h2 = s["y"] * s["t"], m["bv"] * (m["hv"] - s["t"]), m["hv"] - s["t"]
+            y1, y2 = s["t"] / 2, s["t"] + h2 / 2
+            yg = (a1 * y1 + a2 * y2) / (a1 + a2)
+            In = a1 * (s["t"] ** 2 / 12 + (y1 - yg) ** 2) + a2 * (h2 ** 2 / 12 + (y2 - yg) ** 2)
+            d["t_rig"] = (12 * In / s["y"]) ** (1 / 3)
         out.append({"nome": nome, "c": d, "so_solo": not inteira})
     return out
 
