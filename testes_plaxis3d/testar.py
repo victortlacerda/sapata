@@ -19,6 +19,10 @@ sys.path.insert(0, str(RAIZ / "testes_plaxis3d" / "fakes"))
 import plxscripting.easy as F  # noqa: E402
 from sapata.plaxis3d import entrada as E, extrair as X, servidor as SV  # noqa: E402
 import programa_plaxis3d as P  # noqa: E402
+from sapata.plaxis3d.base import api as API  # noqa: E402
+
+# donos da porta falsos: o Input na 10000, o Output nas outras (a trava em si é testada em conexao.py)
+API.donos_da_porta = lambda p: ["C:\\Plaxis3DInput.exe" if p == 10000 else "C:\\Plaxis3DOutput.exe"]
 
 falhas = []
 

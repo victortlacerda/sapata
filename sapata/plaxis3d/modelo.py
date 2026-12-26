@@ -17,7 +17,7 @@ import os
 import re
 import time
 
-from .base.api import achar, ativar, definir, lista, nome_de, opcional, tentar
+from .base.api import achar, ativar, conectar, definir, lista, nome_de, opcional, tentar
 from .base.modelo import EstacasPlaxis3D
 
 MAX_CURVAS = 20
@@ -152,8 +152,7 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
         self.etapa(f"{len(pontos)} ponto(s) de curva no centro das sapatas")
 
         def _curva():
-            from plxscripting.easy import new_server
-            s_o, g_o = new_server(self.host, g.selectmeshpoints(), password=self.senha)
+            s_o, g_o = conectar(g.selectmeshpoints(), self.senha, self.host, "Output")
             for p in pontos:
                 g_o.addcurvepoint("node", p["x"], p["y"], p["z"])
             g_o.update()

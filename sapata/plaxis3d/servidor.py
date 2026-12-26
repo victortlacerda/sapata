@@ -76,6 +76,8 @@ class Trabalho(S.Trabalho):
             api.garantir_plxscripting(self.plaxis_python)
             try:
                 s_i, g_i = api.conectar(porta, senha)
+            except api.ErroPlaxis:
+                raise
             except Exception as e:  # noqa: BLE001
                 raise api.ErroPlaxis(f"não conectei ao PLAXIS 3D na porta {porta}. Confira se o Input está aberto com o "
                                      f"servidor de scripts ativo e se a senha é a do 3D ({type(e).__name__}).") from None
