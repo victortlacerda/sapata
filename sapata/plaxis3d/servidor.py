@@ -41,7 +41,8 @@ def executar(s_i, g_i, caso, der, avisos, pasta, senha, calcular, eco=print):
     from .modelo import rodar
     res = {"id": caso["id"], "tipo": "sapatas", "ok": False, "calculado": False, "avisos": list(avisos), "erro": None,
            "data": time.strftime("%d/%m/%Y %H:%M"),
-           "sapatas": [{k: s[k] for k in ("nome", "x", "y", "cantos", "B")} for s in der["sapatas"]]}
+           "sapatas": [{k: s[k] for k in ("nome", "x", "y", "cantos", "B")} | {"pilares": [p["cantos"] for p in s["pilares"]]}
+                       for s in der["sapatas"]]}
     E.salvar(caso, str(pasta / "caso.json"))
     info = rodar(s_i, g_i, caso, der, str(pasta), senha=senha, calcular=calcular, eco=eco)
     res["avisos"] += info["avisos"]

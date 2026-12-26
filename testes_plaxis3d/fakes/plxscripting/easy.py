@@ -106,6 +106,19 @@ class Input:
     def soilmat(self, *a): self._cmd("soilmat", *a); return self._novo("SoilMat")
     def platemat(self, *a): self._cmd("platemat", *a); return self._novo("PlateMat")
 
+    def beammat(self, *a):
+        self._cmd("beammat", *a)
+        m = self._novo("BeamMat")
+        for k, v in zip(a[::2], a[1::2]):
+            m._p[k] = Valor(v)
+        return m
+
+    def beam(self, p1, p2):
+        self._cmd("beam", p1, p2)
+        b = self._novo("Beam", ext=(p1, p2))
+        self.Beams.append(b)
+        return [self._novo("Point"), self._novo("Point"), self._novo("Line", Beam=b)]
+
     def embeddedbeammat(self, *a):
         self._cmd("embeddedbeammat", *a)
         m = self._novo("EmbeddedBeamMat")

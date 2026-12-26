@@ -21,6 +21,32 @@ O formato do JSON é o `locacao-fundacoes/CONTRATO.md` do
 [`plaxis3d-automacao`](https://github.com/victortlacerda/plaxis3d-automacao), com o campo opcional `modelo_sapatas`.
 Para **uma** sapata com deslocamento prescrito, volume, momento ou carga horizontal, use a pasta `sapata/` de lá.
 
+## Tipos de sapata
+
+Escolha o tipo ao lado do botão **Sapata**, antes de lançar, ou depois, na tabela e na aba **Sapatas**.
+
+| Tipo | O que informar | Como entra no PLAXIS |
+|---|---|---|
+| Isolada | carga na tabela | carga distribuída em toda a base |
+| De divisa | lado da divisa, folga, pilar e, se houver, a viga de equilíbrio | carga só na área do pilar, na posição real |
+| Associada | dois ou mais pilares, cada um com posição, seção e carga. Dá para juntar isoladas já lançadas e centrar a base na resultante | carga na área de cada pilar |
+| Corrida | carga em kN/m, largura e desvio da parede. A parede corre ao longo de L | carga na faixa da parede. Com **sapata contínua**, o modelo termina nas pontas do trecho, que funcionam como planos de simetria |
+
+### Viga de equilíbrio
+
+Vai do pilar de divisa ao pilar mais próximo da outra sapata, ou ao centro dela se for isolada. As duas bases precisam
+estar na mesma cota.
+
+- **Redistribuição por estática**, só para informar e conferir: com vão l entre pilares e excentricidade e,
+  R1 = P1·l/(l − e) na sapata de divisa e alívio ΔP = P1·e/(l − e) no pilar interno.
+- **No modelo** entram as cargas originais dos pilares e a viga, como elemento `beam` elástico ligado às placas na cota da
+  base. O solo sob ela também ajuda a apoiá-la. A redistribuição sai do cálculo.
+- **Armadura** pela NBR 6118 (CA-50, γf = γc = 1,4, γs = 1,15, estribo pelo modelo I), para o maior M e o maior V entre a
+  estática e o PLAXIS. O momento da divisa traciona a face de cima. É preliminar: não verifica fissuração, ancoragem,
+  torção nem a ligação com os pilares. A armadura das sapatas não é calculada.
+- O alívio entra inteiro no pilar interno. Para dimensionar a sapata dele, há quem use só metade do alívio; isso fica a
+  critério do projetista.
+
 ## O que o modelo faz
 
 | Parte | Como | Situação |
@@ -32,9 +58,12 @@ Para **uma** sapata com deslocamento prescrito, volume, momento ou carga horizon
 | Malha | preset + CoarsenessFactor nas sapatas, conferido no `echo` do servidor; se não pegar, avisa | validado com uma sapata |
 | Fases | Initial (K0) → Sapatas (peso próprio) → Carga (zera deslocamentos; passo máximo 1/n) | validado |
 | Curva | um ponto no centro de cada sapata, até 20 | validado com um ponto |
+| Pilares e paredes | superfície própria dentro da base, com a carga | não testado |
+| Viga de equilíbrio | `beam` com `beammat` elástico; M2, M3, Q12 e Q13 na carga de serviço | não testado |
 | Placas | X, Y, Z, Uz, M11, M22 nos passos em volta da carga de serviço, com interpolação | não testado |
 
 Domínio automático: folga lateral = máx(3 × maior lado, 5 m); fundo = 4 × o maior lado abaixo da sapata mais funda.
+Na corrida, o lado que conta é no máximo 1,5 × a largura; na contínua, não há folga nas pontas.
 
 ## Resultados
 
@@ -43,14 +72,16 @@ Domínio automático: folga lateral = máx(3 × maior lado, 5 m); fundo = 4 × o
 - **Em serviço**: recalque do centro, giro (plano ajustado aos nós da placa), maior |M11| e |M22| e a maior distorção
   entre duas sapatas (diferença de recalque ÷ distância). Não incluem o peso próprio.
 - **Carga a 25 mm e a 10 % de B**, tiradas da curva, com todas as sapatas carregadas ao mesmo tempo.
+- **Nos pilares**: recalque sob cada pilar das sapatas de divisa e associadas.
+- **Vigas de equilíbrio**: redistribuição, M e V por estática e pelo PLAXIS, e armadura.
 - O recalque da curva é comparado com o da placa; se não baterem, o app avisa que a curva pode estar na sapata errada.
 
-Arquivos: `sapatas_curva.csv/.png`, `sapatas_resumo.csv`, `modelo_info.json` (cada comando e a grafia que funcionou) e
+Arquivos: `sapatas_curva.csv/.png`, `sapatas_resumo.csv`, `sapatas_pilares.csv`, `sapatas_vigas.csv`, `modelo_info.json` (cada comando e a grafia que funcionou) e
 `extracao_log.json`.
 
 ## Limitações
 
-Só carga vertical centrada (sem momento nem carga horizontal); a escavação não é simulada: o solo acima da base fica no
+Só carga vertical (sem momento nem carga horizontal nos pilares); a escavação não é simulada: o solo acima da base fica no
 lugar, como reaterro; sem interface entre sapata e solo; estacas de um arquivo misto não entram.
 
 ## Primeira rodada real
@@ -58,6 +89,7 @@ lugar, como reaterro; sem interface entre sapata e solo; estacas de um arquivo m
 1. `exemplos/plaxis3d/sapata_isolada.json`: uma sapata na superfície, uma camada, malha grossa. Só usa receitas validadas,
    fora a leitura das placas.
 2. `exemplos/plaxis3d/quatro_sapatas.json`: enterradas, uma girada, duas camadas, quatro curvas.
+3. `exemplos/plaxis3d/associada.json`, `divisa_viga.json` e `corrida_trecho.json`, nesta ordem.
 
 Os solos dos exemplos são inventados, só para teste. Se algo falhar, o motivo fica em `modelo_info.json` e `extracao_log.json`.
 
@@ -75,9 +107,13 @@ Os solos dos exemplos são inventados, só para teste. Se algo falhar, o motivo 
 
 ## Testes
 
-`python testes_plaxis3d/testar.py` faz o fluxo completo com o PLAXIS simulado.
+`python testes_plaxis3d/testar.py` faz o fluxo completo com o PLAXIS simulado, e `python testes_plaxis3d/tipos.py`
+confere os quatro tipos, a redistribuição, a armadura e a tela.
 
 ## Referências
 
 - BENTLEY COMMUNITIES. *Considerations for modelling a thick slab as a plate* (peso da placa menos o do solo).
-- ABNT. *NBR 6118:2014*, item 8.2.8.
+- BENTLEY COMMUNITIES. *Fixities and deformation boundary conditions* (simetria nas pontas da corrida contínua).
+- BENTLEY SYSTEMS. *PLAXIS 3D Tutorial 02: Excavation in sand* (comandos de `beam` e `beammat`).
+- ABNT. *NBR 6118:2014*, item 8.2.8 e dimensionamento à flexão e ao cisalhamento.
+- DURLO. Trabalho de conclusão, Unipampa, 2023 (redistribuição com viga de equilíbrio).

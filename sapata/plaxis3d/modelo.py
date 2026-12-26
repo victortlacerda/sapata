@@ -4,7 +4,10 @@
   [validado]    = receita que já rodou no PLAXIS 3D 2024.2 com UMA sapata na superfície e uma camada (sapata/ do
                   plaxis3d-automacao): projeto, borehole, soilmat MC, surface, platemat, plate, surfload, CoarsenessFactor do
                   polígono, mesh, ponto de curva, fases, passo máximo, cálculo;
-  [não testado] = várias sapatas no mesmo modelo, sapata girada ou enterrada, várias camadas, vários pontos de curva.
+  [tutorial]    = log de comandos oficial da Bentley, Tutorial 2 do PLAXIS 3D ("Excavation in sand"): beammat com seção
+                  "User-defined" (Gamma, A, I2, I3, E), beam e setmaterial de Line_N.Beam;
+  [não testado] = várias sapatas no mesmo modelo, sapata girada ou enterrada, várias camadas, vários pontos de curva,
+                  carga na área do pilar ou da parede (superfície dentro da superfície da sapata) e viga de equilíbrio.
 O solo (modelos constitutivos), o log dos comandos e a leitura das fases vêm de base/modelo.py.
 """
 from __future__ import annotations
@@ -14,7 +17,7 @@ import os
 import re
 import time
 
-from .base.api import ativar, definir, lista, nome_de, opcional, tentar
+from .base.api import achar, ativar, definir, lista, nome_de, opcional, tentar
 from .base.modelo import EstacasPlaxis3D
 
 MAX_CURVAS = 20
@@ -49,8 +52,43 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
             lidos = re.findall(r"CoarsenessFactor[^0-9\n]*([0-9.]+(?:[eE][-+]?\d+)?)", str(getattr(g, alvo).echo()))
             if not lidos or any(abs(float(x) - valor) > 1e-9 for x in lidos):
                 raise RuntimeError(f"{alvo}: refino não confirmado (lido {lidos})")
+            # pilares e vigas cortam a superfície em pedaços: Polygon_N_1, Polygon_N_2...
+            for k in range(2, 40):
+                try:
+                    getattr(g, f"{n}_{k}").CoarsenessFactor = valor
+                except Exception:  # noqa: BLE001
+                    break
             return True
         return opcional(self.log, f"refino {nome}", lambda: aplicar(n + "_1"), lambda: aplicar(n))
+
+    def _carga(self, nome, poly, q):
+        c = lista(tentar(self.log, f"surfload {nome}", lambda: self.g_i.surfload(poly)))[0]
+        definir(self.log, c, "sigz", -q)
+        self.cargas.append((nome, c))
+        return nome_de(c)
+
+    def _viga(self, v, E):
+        """Beam no plano das bases, do pilar de divisa ao interno, ligado às placas pelos nós. I2 = I3 = inércia vertical:
+        assim a orientação dos eixos locais não importa (a flexão horizontal da viga não é solicitada)."""
+        g, log = self.g_i, self.log
+        pares = ("Identification", "Viga_" + v["de"], "MaterialType", "Elastic", "Gamma", v["gamma"],
+                 "CrossSectionType", "User-defined", "A", v["A"], "I2", v["I"], "I3", v["I"], "E", E)
+
+        def um_a_um():
+            bm = lista(g.beammat())[0]
+            for k, x in zip(pares[::2], pares[1::2]):
+                definir(log, bm, k, x, {"Gamma": ("gamma",)}.get(k, ()))
+            return bm
+        mat = lista(tentar(log, f"beammat {v['nome']}", lambda: g.beammat(*pares), um_a_um))[0]
+        a, b = (*v["p1"], v["z"]), (*v["p2"], v["z"])
+        res = tentar(log, f"beam {v['nome']}", lambda: g.beam(a, b))
+        linha = opcional(log, "linha da viga", lambda: achar(res, "Line"))
+        viga = opcional(log, "Line.Beam", lambda: linha.Beam) if linha is not None else None
+        if viga is None:
+            viga = achar(res, "Beam")
+        tentar(log, f"material da viga {v['nome']}", lambda: g.setmaterial(viga, mat), lambda: setattr(viga, "Material", mat))
+        self.nomes.setdefault("vigas", {})[v["nome"]] = nome_de(viga)
+        return viga
 
     def construir(self, caso, der):
         g, log, d, m = self.g_i, self.log, der["dominio"], caso["modelo"]
@@ -74,7 +112,8 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
         g.gotostructures()
         mats = {x["nome"]: self._mat_sapata(x) for x in der["materiais"]}
         self.nomes["materiais"] = {k: nome_de(v) for k, v in mats.items()}
-        polis, placas, cargas = [], [], []
+        polis, placas, internas = [], [], []
+        self.cargas = []
         for s in der["sapatas"]:
             # mesma ordem de vértices da sapata validada
             poly = lista(g.surface(*[(x, y, s["cz"]) for x, y in reversed(s["cantos"])]))[0]
@@ -83,12 +122,20 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
             polis.append(poly)
             placas.append(placa)
             nomes = {"superficie": nome_de(poly), "placa": nome_de(placa)}
-            if s["F"] > 0:
-                carga = lista(tentar(log, f"surfload {s['nome']}", lambda poly=poly: g.surfload(poly)))[0]
-                definir(log, carga, "sigz", -s["q"])
-                cargas.append((s["nome"], carga))
-                nomes["carga"] = nome_de(carga)
+            if s["pilares"]:
+                nomes["pilares"] = {}
+                for p in s["pilares"]:
+                    if p["F"] > 0:
+                        area = lista(g.surface(*[(x, y, s["cz"]) for x, y in reversed(p["cantos"])]))[0]
+                        internas.append((f"{s['nome']} {p['nome']}", area))
+                        nomes["pilares"][p["nome"]] = {"superficie": nome_de(area),
+                                                       "carga": self._carga(f"{s['nome']} {p['nome']}", area, p["q"])}
+            elif s["F"] > 0:
+                nomes["carga"] = self._carga(s["nome"], poly, s["q"])
             self.nomes["sapatas"][s["nome"]] = nomes
+        if der["vigas"]:
+            self.etapa(f"{len(der['vigas'])} viga(s) de equilíbrio")
+        vigas = [(v["nome"], self._viga(v, der["E"])) for v in der["vigas"]]
 
         self.etapa(f"Malha {m['malha']} (fator {der['fator_malha']}), refino {m['refino']} nas sapatas")
         g.gotomesh()
@@ -97,6 +144,8 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
             if sem:
                 self.avisos.append(f"o refino da malha não foi confirmado em {', '.join(sem[:8])}{'…' if len(sem) > 8 else ''}: "
                                    "a capacidade de carga pode sair superestimada. Confira o CoarsenessFactor no modo Mesh.")
+            for nome, p in internas:
+                self._refinar(p, nome, m["refino"])
         tentar(log, "mesh", lambda: g.mesh(der["fator_malha"]), lambda: g.mesh("Coarseness", der["fator_malha"]))
 
         pontos = [{"alvo": s["nome"], "x": s["x"], "y": s["y"], "z": s["cz"]} for s in der["sapatas"][:MAX_CURVAS]]
@@ -122,10 +171,12 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
         f1.Deform.ResetDisplacementsToZero = True
         for s, p in zip(der["sapatas"], placas):
             ativar(log, g, p, f1, f"placa {s['nome']}")
+        for nome, v in vigas:
+            ativar(log, g, v, f1, f"viga {nome}")
         f2 = g.phase(f1)
         f2.Identification = "Carga"
         f2.Deform.ResetDisplacementsToZero = True          # recalque só da carga, sem o peso próprio
-        for nome, c in cargas:
+        for nome, c in self.cargas:
             ativar(log, g, c, f2, f"carga {nome}")
         n = int(m["passos"])
         opcional(log, "UseDefaultIterationParams", lambda: f2.Deform.setproperties("UseDefaultIterationParams", False))
@@ -180,6 +231,7 @@ def rodar(s_i, g_i, caso, der, pasta, senha=None, calcular=True, eco=print):
     except Exception as e:  # noqa: BLE001
         info["erro"] = f"{type(e).__name__}: {e}"[:3000]
     info["nomes"], info["avisos"], info["sapatas"] = m.nomes, m.avisos, der["sapatas"]
+    info["vigas"], info["fck_MPa"] = der["vigas"], caso["modelo"]["fck_MPa"]
     info["fator"] = caso["modelo"]["fator_carga"]
     info["cargas"] = [{"alvo": s["nome"], "F": s["F"]} for s in der["sapatas"]]
     info["log_api"] = m.log

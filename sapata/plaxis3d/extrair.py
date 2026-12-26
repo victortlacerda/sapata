@@ -4,6 +4,8 @@
   - curva carga × recalque no centro de cada sapata (leitura já validada em sapata/ com um ponto só);
   - recalque, giro e momentos das placas na carga de serviço [não testado]: getresults de Plate (X, Y, Z, Uz, M11, M22)
     nos dois passos em volta de ΣMstage = 1/fator, com interpolação;
+  - momento e cortante das vigas de equilíbrio na carga de serviço [não testado]: getresults de Beam (X, Y, Z, M2, M3,
+    Q12, Q13), comparados com a estática; a armadura sai para o maior dos dois;
   - cargas em que o recalque chega a 25 mm e a 10 % de B, e distorção entre sapatas.
 O recalque do centro lido nas placas confere o ponto de curva de cada sapata: se não baterem, sai um aviso.
 """
@@ -18,6 +20,7 @@ from .base.api import opcional, tentar
 from .base.extrair import Extrator, _n, _vals, mstage
 
 from .entrada import br, dentro
+from .viga import dimensionar, txt_armadura
 
 
 def interpolar(pares, alvo):
@@ -66,6 +69,8 @@ class ExtratorSapatas(Extrator):
         syu = sum((n[1] - my) * (n[2] - mu) for n in nos)
         det = sxx * syy - sxy ** 2
         out = {"centro_mm": centro[2]}
+        for i, p in enumerate(s.get("pilares") or []):
+            out[f"pilar{i}"] = min(nos, key=lambda n: math.hypot(n[0] - p["x"], n[1] - p["y"]))[2]
         if det > 1e-9:
             # mm por m = 1/1000: o giro sai em mm/m
             out["gx"], out["gy"] = (sxu * syy - syu * sxy) / det, (syu * sxx - sxu * sxy) / det
@@ -79,6 +84,7 @@ class ExtratorSapatas(Extrator):
         """Medidas das placas em ΣMstage = 1/fator, e o recalque do centro no último passo (conferência da curva)."""
         passos = [(mstage(p), p) for p in list(self.fase.Steps.value)]
         ult = self._placas(passos[-1][1])
+        self.vigas = {}
         fim = {s["nome"]: self._medidas(s, ult[s["nome"]]).get("centro_mm") for s in self.info["sapatas"]}
         alvo, depois = 1.0 / self.info["fator"], None
         antes = (0.0, None)
@@ -99,10 +105,46 @@ class ExtratorSapatas(Extrator):
                 ma = self._medidas(s, a[s["nome"]]) if a else {k: 0.0 for k in mb}
                 mb = {k: ma[k] + t * (v - ma[k]) for k, v in mb.items() if k in ma}
             out[s["nome"]] = mb
+        if self.info.get("vigas"):
+            t = (alvo - antes[0]) / (depois[0] - antes[0]) if depois[0] - alvo > 1e-6 else 1.0
+            self.vigas = opcional(self.log, "vigas", lambda: self._vigas(antes[1], depois[1], t)) or {}
         return out, fim
 
+    def _vigas(self, p0, p1, t):
+        """{viga: {"M", "M_inf", "V", "pontos": [[s, V, M]]}} entre os passos p0 (None = início da fase) e p1.
+        M > 0 traciona em cima: o sinal vem do maior momento, que na viga de equilíbrio é sempre o de cima."""
+        g_o, rt = self.g_o, self.g_o.ResultTypes.Beam
+
+        def ler(p, n):
+            return _vals(tentar(self.log, f"Beam {n}", lambda: g_o.getresults(p, getattr(rt, n), "node")))
+        X, Y, Z = (ler(p1, n) for n in "XYZ")
+        R = {}
+        for n in ("M2", "M3", "Q12", "Q13"):
+            b, a = ler(p1, n), ler(p0, n) if p0 is not None and t < 1 else None
+            R[n] = b if t >= 1 else [t * y for y in b] if a is None else [x + t * (y - x) for x, y in zip(a, b)]
+        if len({len(v) for v in (X, Y, Z, *R.values())}) != 1:
+            raise RuntimeError("as listas de resultados das vigas vieram com tamanhos diferentes")
+        out = {}
+        for v in self.info["vigas"]:
+            (ax, ay), (bx, by) = v["p1"], v["p2"]
+            ux, uy = (bx - ax) / v["vao"], (by - ay) / v["vao"]
+            ks = []
+            for i in range(len(X)):
+                s, d = (X[i] - ax) * ux + (Y[i] - ay) * uy, abs((Y[i] - ay) * ux - (X[i] - ax) * uy)
+                if abs(Z[i] - v["z"]) < 0.02 and d < 0.02 and -0.02 < s < v["vao"] + 0.02:
+                    ks.append((s, i))
+            if not ks:
+                continue
+            ks.sort()
+            m, q = (max(par, key=lambda n: max(abs(R[n][i]) for _, i in ks)) for par in (("M2", "M3"), ("Q12", "Q13")))
+            sinal = 1 if max((R[m][i] for _, i in ks), key=abs) >= 0 else -1
+            Ms = [sinal * R[m][i] for _, i in ks]
+            out[v["nome"]] = {"M": max(Ms), "M_inf": max(-min(Ms), 0.0), "V": max(abs(R[q][i]) for _, i in ks),
+                              "pontos": [[s, R[q][i], M] for (s, i), M in zip(ks, Ms)]}
+        return out
+
     def extrair(self, pasta):
-        self.avisos = []
+        self.avisos, self.vigas = [], {}
         self.abrir_output()
         self.eco("    lendo as curvas")
         curva = opcional(self.log, "curva", self.curva) or []
@@ -124,14 +166,35 @@ class ExtratorSapatas(Extrator):
                                "ligada à sapata errada. Confira no Output antes de usar.")
         ms = max([r["SumMstage"] for r in curva], default=None)
         res = resumo(self.info, curva, serv)
-        par = distorcao(self.info["sapatas"], {r["sapata"]: r["recalque_mm"] for r in res})
-        self.dados = {"curva": curva, "resumo": res, "distorcao": par, "fator": self.info["fator"],
+        par = distorcao(self.info["sapatas"], {r["sapata"]: r for r in res})
+        vigas = resumo_vigas(self.info, self.vigas)
+        sem = [v["viga"] for v in vigas if v["M_modelo"] is None]
+        if sem and serv:
+            self.avisos.append(f"os esforços da viga {', '.join(sem)} não vieram do Output: a armadura usa só a estática; veja extracao_log.json.")
+        for v in vigas:
+            if not v["armadura"]["ok"]:
+                self.avisos.append(f"viga {v['viga']}: " + "; ".join(v["armadura"]["problemas"]) + ".")
+        self.dados = {"curva": curva, "resumo": res, "distorcao": par, "vigas": vigas, "fator": self.info["fator"],
                       "fator_atingido": None if ms is None else ms * self.info["fator"]}
         os.makedirs(pasta, exist_ok=True)
-        arqs = gravar(pasta, curva, res)
+        arqs = gravar(pasta, curva, res, vigas)
         with open(os.path.join(pasta, "extracao_log.json"), "w", encoding="utf-8") as fh:
             json.dump(self.log, fh, ensure_ascii=False, indent=1)
         return arqs
+
+
+def resumo_vigas(info, lidas):
+    """Redistribuição, esforços em serviço (estática e PLAXIS) e armadura para o maior dos dois."""
+    out = []
+    for v in info.get("vigas") or []:
+        r = lidas.get(v["nome"]) or {}
+        M, V = max(v["M"], r.get("M") or 0.0), max(v["V"], r.get("V") or 0.0)
+        a = dimensionar(M, V, v["b"], v["h"], v["cob"], info["fck_MPa"], r.get("M_inf") or 0.0)
+        out.append({"viga": v["nome"], "de": v["de"], "ate": v["ate"], "b": v["b"], "h": v["h"], "vao_m": v["vao"], "e_m": v["e"],
+                    "P1_kN": v["P1"], "R1_kN": v["R1"], "alivio_kN": v["dP"], "P2_kN": v["P2"], "R2_kN": v["R2"],
+                    "tensao1_kPa": v["R1"] / v["area1"], "M_estatica": v["M"], "V_estatica": v["V"], "M_modelo": r.get("M"), "V_modelo": r.get("V"),
+                    "armadura": a, "armadura_txt": txt_armadura(a)})
+    return out
 
 
 def resumo(info, curva, serv):
@@ -143,7 +206,9 @@ def resumo(info, curva, serv):
         rec = interpolar(pts, s["carga_kN"]) if carregada and len(pts) > 1 else None
         if rec is None:
             rec = v.get("centro_mm")
-        out.append({"sapata": s["nome"], "carga_kN": s["carga_kN"], "tensao_kPa": s["q_servico"], "recalque_mm": rec,
+        out.append({"sapata": s["nome"], "tipo": s.get("tipo", "isolada"), "carga_kN": s["carga_kN"], "tensao_kPa": s["q_servico"], "recalque_mm": rec,
+                    "pilares": [{"nome": p["nome"], "recalque_mm": v.get(f"pilar{i}")} for i, p in enumerate(s.get("pilares") or [])]
+                    if s.get("tipo") in ("divisa", "associada") else [],
                     "giro_mm_m": math.hypot(v["gx"], v["gy"]) if "gx" in v else None,
                     "M11_kNm_m": v.get("M11"), "M22_kNm_m": v.get("M22"),
                     "F_25mm_kN": interpolar(inv, 25.0) if carregada else None,
@@ -151,24 +216,29 @@ def resumo(info, curva, serv):
     return out
 
 
-def distorcao(sapatas, rec):
-    """Par de sapatas com a maior distorção: diferença de recalque / distância entre centros."""
-    pior = None
-    for i, a in enumerate(sapatas):
-        for b in sapatas[i + 1:]:
-            if rec.get(a["nome"]) is None or rec.get(b["nome"]) is None:
-                continue
-            dist = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+def distorcao(sapatas, res):
+    """Par de apoios com a maior distorção: diferença de recalque / distância. Apoio = pilar (divisa e associada) ou centro."""
+    pts = []
+    for s in sapatas:
+        r = res.get(s["nome"]) or {}
+        if r.get("pilares"):
+            pts += [(f"{s['nome']} {p['nome']}", p["x"], p["y"], q["recalque_mm"]) for p, q in zip(s["pilares"], r["pilares"])]
+        else:
+            pts.append((s["nome"], s["x"], s["y"], r.get("recalque_mm")))
+    pts, pior = [p for p in pts if p[3] is not None], None
+    for i, a in enumerate(pts):
+        for b in pts[i + 1:]:
+            dist = math.hypot(a[1] - b[1], a[2] - b[2])
             if dist < 1e-6:
                 continue
-            dif = abs(rec[a["nome"]] - rec[b["nome"]])
+            dif = abs(a[3] - b[3])
             if pior is None or dif / dist > pior["mm_por_m"]:
-                pior = {"a": a["nome"], "b": b["nome"], "diferenca_mm": dif, "distancia_m": dist, "mm_por_m": dif / dist,
+                pior = {"a": a[0], "b": b[0], "diferenca_mm": dif, "distancia_m": dist, "mm_por_m": dif / dist,
                         "um_para": dist * 1000 / dif if dif > 1e-6 else None}
     return pior
 
 
-def gravar(pasta, curva, res):
+def gravar(pasta, curva, res, vigas=()):
     arqs = {}
 
     def tabela(nome, cab, linhas):
@@ -181,8 +251,14 @@ def gravar(pasta, curva, res):
         tabela("sapatas_curva.csv", ["sapata", "passo", "SumMstage", "carga_kN", "recalque_mm"],
                [[r["ponto"], r["passo"], _n(r["SumMstage"]), _n(r["carga_kN"], 1), _n(r["recalque_mm"], 3)] for r in curva])
         arqs.update(grafico(pasta, curva))
-    cols = [k for k in res[0] if k != "sapata"]
-    tabela("sapatas_resumo.csv", ["sapata"] + cols, [[r["sapata"]] + [_n(r[c], 2) for c in cols] for r in res])
+    cols = [k for k in res[0] if k not in ("sapata", "tipo", "pilares")]
+    tabela("sapatas_resumo.csv", ["sapata", "tipo"] + cols, [[r["sapata"], r["tipo"]] + [_n(r[c], 2) for c in cols] for r in res])
+    pil = [[r["sapata"], p["nome"], _n(p["recalque_mm"], 2)] for r in res for p in r["pilares"]]
+    if pil:
+        tabela("sapatas_pilares.csv", ["sapata", "pilar", "recalque_mm"], pil)
+    if vigas:
+        cols = [k for k in vigas[0] if k not in ("viga", "de", "ate", "armadura", "armadura_txt")]
+        tabela("sapatas_vigas.csv", ["viga"] + cols + ["armadura"], [[v["viga"]] + [_n(v[c], 2) for c in cols] + [v["armadura_txt"]] for v in vigas])
     return arqs
 
 

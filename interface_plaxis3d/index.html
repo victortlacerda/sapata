@@ -139,6 +139,9 @@ pre.json{font-family:var(--mono);font-size:10.5px;background:var(--surface2);bor
 @media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:52px auto 1fr}aside{max-height:40vh}header{grid-column:1}}
 #gMapa text{pointer-events:none}#gMapa polygon{cursor:pointer}
 #res .numeros{display:flex;flex-wrap:wrap;gap:10px 34px;margin:12px 0}#res .numeros b{display:block;font-size:20px;font-variant-numeric:tabular-nums}#res .numeros span{color:var(--muted);font-size:12px}
+.toolbar select{font:inherit;font-size:12px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+#secSel table{width:100%;border-collapse:collapse;font-size:11.5px;margin:6px 0}#secSel th{text-align:left;color:var(--muted);font-weight:600;font-size:10.5px}#secSel td{padding:2px 3px 2px 0}#secSel td input{width:100%;min-width:0;padding:4px 5px;border:1px solid var(--border);border-radius:4px;font:inherit}
+#secSel .kv{margin:8px 0}#secSel .ruim{color:var(--err);font-size:12px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -166,6 +169,7 @@ pre.json{font-family:var(--mono);font-size:10.5px;background:var(--surface2);bor
 
   <!-- ===== ELEMENTOS ===== -->
   <div class="pane on" id="p-el">
+    <div class="sec" id="secSel" hidden></div>
     <div class="sec">
       <h3>Padrões da sapata (novas)</h3>
       <div class="grid2">
@@ -265,7 +269,7 @@ S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
         Com cabeçalho na 1ª linha, a ordem é livre. Nomes aceitos (sem acento, maiúsculas ou minúsculas):<br>
         <b>nome</b> (id, elemento, pilar) · <b>x</b> (e, este, leste) · <b>y</b> (n, norte) ·
         <b>L</b> (lx) · <b>W</b> (ly) · <b>d</b> (esp, espessura) · <b>cz</b> (z, cota) ou <b>Df</b> (profundidade, vira z = −Df) · <b>rot</b> (angulo) ·
-        <b>carga</b> (p, fz, carga_kn) · <b>grupo</b>. Se houver a coluna <b>tipo</b>, só entram as linhas de sapata.<br>
+        <b>carga</b> (p, fz, carga_kn) · <b>grupo</b> · <b>tipo</b> (isolada, divisa, associada, corrida; linhas de outro tipo ficam de fora). A carga é o total em kN; pilares, viga e parede se ajustam depois, na aba Sapatas.<br>
         Sem cabeçalho: <b>nome, x, y</b> (ou só <b>x, y</b>). Separador: tabulação, ponto e vírgula ou vírgula; vírgula decimal é aceita.
       </p>
     </div>
@@ -327,7 +331,7 @@ S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
         <label class="f">Profundidade (m)<input type="number" id="domDepth" step="0.5" placeholder="auto"></label>
       </div>
       <div class="kv" id="domKv" style="margin-top:8px"></div>
-      <p class="note">Automático: folga = máx(3 × maior lado, 5 m); profundidade = 4 × maior lado abaixo da sapata mais funda. Deixe em branco para usar o automático.</p>
+      <p class="note">Automático: folga = máx(3 × maior lado, 5 m); profundidade = 4 × maior lado abaixo da sapata mais funda. Na corrida, o lado conta como 1,5 × a largura. Deixe em branco para usar o automático.</p>
     </div>
     <div class="sec">
       <h3>Conferências</h3>
@@ -379,6 +383,7 @@ S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
       <svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1l10 6-4.2 1.1L11 13l-1.8.9-2.2-4.8L3 12z"/></svg>Selecionar <kbd>V</kbd></button>
     <button class="tool" data-mode="sapata" title="Clique na planta para posicionar sapatas">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" fill="currentColor" fill-opacity=".25" stroke="currentColor"/></svg>Sapata <kbd>S</kbd></button>
+    <select id="novoTipo" title="Tipo das próximas sapatas"><option value="isolada">isolada</option><option value="divisa">de divisa</option><option value="associada">associada</option><option value="corrida">corrida</option></select>
     <div class="vsep"></div>
     <label class="chk"><input type="checkbox" id="snapGrid" checked> grade</label>
     <input type="number" id="gridStep" value="0.05" step="0.01" min="0.001" title="Passo da grade de captura (m)">
@@ -403,7 +408,7 @@ S1	612345,20	7801234,50	2,0	1,5	0,6	1,5	850"></textarea>
   <div class="tablewrap" id="tablewrap">
     <div class="tbar"><span class="cnt" id="tCount"></span><input id="tFilter" placeholder="filtrar por nome ou grupo"><span class="note" style="margin:0">Coordenadas globais em m. Cota z = plano da base da sapata.</span></div>
     <table class="el"><thead><tr>
-      <th></th><th>Nome</th><th>X (m)</th><th>Y (m)</th><th>Cota z (m)</th>
+      <th></th><th>Nome</th><th>Tipo</th><th>X (m)</th><th>Y (m)</th><th>Cota z (m)</th>
       <th>L (m)</th><th>W (m)</th><th>d (m)</th><th>Rot. (°)</th><th>Carga (kN)</th><th>Grupo</th><th></th>
     </tr></thead><tbody id="tbody"></tbody></table>
   </div>
@@ -473,6 +478,7 @@ function nextName() {
 function novaSapata(x, y, extra = {}) {
   const e = { id: uid(), nome: extra.nome || nextName(), tipo: "sapata", x, y, grupo: "", fonte: extra.fonte || "clique", ...S.padroes.sapata };
   for (const k in extra) if (extra[k] !== undefined && !(typeof extra[k] === "number" && isNaN(extra[k]))) e[k] = extra[k];
+  delete e.classe; mudaClasse(e, extra.classe || "isolada", !extra.L);
   return e;
 }
 function ensureFields(e) {
@@ -482,6 +488,58 @@ function ensureFields(e) {
   if (e.grupo === undefined || e.grupo === null) e.grupo = "";
   return e;
 }
+/* ---------------- tipos de sapata ----------------
+   e.classe: isolada (carga na base toda) | divisa | associada | corrida
+   e.pil: pilares [{nome, dx, dy, a, b, carga}] nos eixos da sapata (na de divisa, dx e dy saem de e.div)
+   e.div: { lado: "x-" | "x+" | "y-" | "y+", folga, desl }; e.viga: { ate, b, h, cob } ou null
+   e.par: { q, esp, exc, continua } na corrida (q em kN/m). e.carga é sempre o total em kN. */
+const CLASSES = { isolada: "isolada", divisa: "divisa", associada: "associada", corrida: "corrida" };
+const classeDe = e => e.classe || "isolada";
+function sincroniza(e) {
+  if (classeDe(e) === "divisa") {
+    const p = e.pil[0], v = e.div, s = v.lado[1] === "+" ? 1 : -1, eixoX = v.lado[0] === "x";
+    const fora = s * ((eixoX ? e.L - p.a : e.W - p.b) / 2 - v.folga);
+    p.dx = eixoX ? fora : v.desl; p.dy = eixoX ? v.desl : fora;
+  }
+  if (classeDe(e) === "divisa" || classeDe(e) === "associada") e.carga = e.pil.reduce((a, p) => a + p.carga, 0);
+  if (e.par) e.carga = e.par.q * e.L;
+}
+function mudaClasse(e, c, nova) {
+  if (c === classeDe(e)) return;
+  const F = e.carga || 0;
+  for (const k of ["pil", "div", "viga", "par"]) delete e[k];
+  e.classe = c;
+  if (c === "divisa") { e.pil = [{ nome: "P1", dx: 0, dy: 0, a: .3, b: .3, carga: F }]; e.div = { lado: "x-", folga: 0, desl: 0 }; e.viga = null; }
+  if (c === "associada") { if (nova) { e.L = Math.max(e.L, 4); } const t = +(e.L / 4).toFixed(2); e.pil = [-t, t].map((dx, i) => ({ nome: "P" + (i + 1), dx, dy: 0, a: .3, b: .3, carga: F / 2 })); }
+  if (c === "corrida") { if (nova) { e.L = Math.max(e.L, 5); } e.par = { q: F / e.L, esp: .2, exc: 0, continua: false }; }
+  sincroniza(e);
+}
+function pilaresDe(e) {
+  if (classeDe(e) === "corrida") return [{ nome: "parede", dx: 0, dy: e.par.exc, a: e.L, b: e.par.esp, carga: e.carga }];
+  return e.pil || [];
+}
+function noMundo(e, u, v) { const c = Math.cos((e.rot || 0) * deg), s = Math.sin((e.rot || 0) * deg); return [e.x + u * c - v * s, e.y + u * s + v * c]; }
+const cantosPilar = (e, p) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => noMundo(e, p.dx + i * p.a / 2, p.dy + j * p.b / 2));
+const porNome = n => S.elementos.find(e => e.nome === n);
+/* redistribuição da viga de equilíbrio; mesma conta de sapata/plaxis3d/viga.py */
+function redistribuicao(e) {
+  const o = e.viga && porNome(e.viga.ate); if (!o || o === e) return null;
+  const p = e.pil[0], P = noMundo(e, p.dx, p.dy);
+  const alvos = classeDe(o) === "divisa" || classeDe(o) === "associada" ? o.pil.map(q => ({ xy: noMundo(o, q.dx, q.dy), carga: q.carga })) : [{ xy: [o.x, o.y], carga: o.carga }];
+  const dist = q => Math.hypot(q.xy[0] - P[0], q.xy[1] - P[1]), q = alvos.reduce((a, b) => dist(b) < dist(a) ? b : a), l = dist(q);
+  const ex = ((e.x - P[0]) * (q.xy[0] - P[0]) + (e.y - P[1]) * (q.xy[1] - P[1])) / l;
+  if (!(l >= .5) || ex < -1e-6 || l - ex < .5) return { P, Q: q.xy, erro: ex < -1e-6 ? "O pilar interno está do lado da divisa: troque o lado ou a sapata." : "Os pilares ou o centro da sapata estão perto demais do pilar interno." };
+  const R1 = p.carga * l / (l - ex), dP = R1 - p.carga;
+  return { P, Q: q.xy, l, e: ex, R1, dP, P2: q.carga, R2: q.carga - dP };
+}
+/* trecho de corrida contínua: [eixo, início, fim] em coordenadas globais, ou null */
+function trecho() {
+  const c = S.elementos.filter(e => classeDe(e) === "corrida" && e.par.continua); if (!c.length) return null;
+  const i = Math.abs(Math.round((c[0].rot || 0) / 90)) % 2, v = cantosSapata(c[0]).map(p => p[i]);
+  return [i, Math.min(...v), Math.max(...v)];
+}
+const ladoRef = e => classeDe(e) === "corrida" ? Math.min(1.5 * e.W, Math.max(e.L, e.W)) : Math.max(e.L, e.W);
+
 function cantosSapata(e) {
   const c = Math.cos((e.rot || 0) * deg), s = Math.sin((e.rot || 0) * deg), hx = e.L / 2, hy = e.W / 2;
   return [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([u, v]) => [e.x + u * c - v * s, e.y + u * s + v * c]);
@@ -507,10 +565,12 @@ function origemAtual() {
 }
 function dominioSugerido() {
   const sap = S.elementos, b = bbox(sap); if (!b) return null;
-  const lado = Math.max(...sap.map(e => Math.max(e.L, e.W))), dig = v => isFinite(v) && v > 0;
+  const lado = Math.max(...sap.map(ladoRef)), dig = v => isFinite(v) && v > 0;
   const margemAuto = Math.max(3 * lado, 5), profAuto = Math.ceil(Math.max(...sap.map(e => -e.cz + 4 * lado), 5));
   const margem = dig(S.dominio.margem) ? S.dominio.margem : margemAuto, profundidade = dig(S.dominio.profundidade) ? S.dominio.profundidade : profAuto;
-  return { xmin: b.x0 - margem, xmax: b.x1 + margem, ymin: b.y0 - margem, ymax: b.y1 + margem, profundidade, margem, margemAuto, profAuto };
+  const d = { xmin: b.x0 - margem, xmax: b.x1 + margem, ymin: b.y0 - margem, ymax: b.y1 + margem, profundidade, margem, margemAuto, profAuto };
+  const t = trecho(); if (t) { d["xy"[t[0]] + "min"] = t[1]; d["xy"[t[0]] + "max"] = t[2]; }
+  return d;
 }
 
 /* ---------------- conferências ---------------- */
@@ -534,6 +594,18 @@ function conferencias() {
   if (nSob > 8) W.push(`… mais ${nSob - 8} pares de sapatas sobrepostas.`);
   const ks = ["nome", "espessura", "E", "c", "phi"];
   if (S.solo.camadas.some(c => SOLO_EXEMPLO.camadas.some(x => ks.every(k => c[k] === x[k])))) W.unshift("SOLO DE EXEMPLO: há camada com os valores de exemplo; o resultado não serve para projeto.");
+  const ct = sap.filter(e => classeDe(e) === "corrida" && e.par.continua);
+  if (ct.length && ct.length < sap.length) W.push("O trecho de corrida contínua não pode ficar no mesmo modelo que outras sapatas.");
+  for (const e of sap) {
+    for (const p of pilaresDe(e)) if (Math.abs(p.dx) + p.a / 2 > e.L / 2 + 1e-3 || Math.abs(p.dy) + p.b / 2 > e.W / 2 + 1e-3) W.push(`${e.nome}: ${classeDe(e) === "corrida" ? "a parede" : "o pilar " + p.nome} sai da base.`);
+    if (classeDe(e) !== "divisa") continue;
+    if (!e.viga) { W.push(`${e.nome}: sapata de divisa sem viga de equilíbrio; a excentricidade fica toda para o solo.`); continue; }
+    const r = redistribuicao(e);
+    if (!r) W.push(`${e.nome}: escolha a sapata do pilar interno onde a viga de equilíbrio termina.`);
+    else if (r.erro) W.push(`${e.nome}: ${r.erro}`);
+    else if (r.R2 < 0) W.push(`${e.nome}: o alívio (${fmt(r.dP, 0)} kN) é maior que a carga do pilar interno (${fmt(r.P2, 0)} kN).`);
+    if (r && Math.abs(porNome(e.viga.ate).cz - e.cz) >= .05) W.push(`${e.nome} e ${e.viga.ate}: a viga de equilíbrio pede as duas bases na mesma cota.`);
+  }
   const sem = sap.filter(e => !(e.carga > 0));
   if (sem.length) W.push(sem.length === sap.length ? "Nenhuma sapata tem carga: preencha a coluna Carga na tabela." : `Sem carga, entram só com o peso próprio: ${sem.slice(0, 6).map(e => e.nome).join(", ")}${sem.length > 6 ? "…" : ""}.`);
   return els.length ? W.concat(conferirSolo()) : W;
@@ -659,7 +731,11 @@ function contrato() {
       nome: e.nome, x: r(e.x - o.x0), y: r(e.y - o.y0), x_global: r(e.x), y_global: r(e.y),
       cz: r(e.cz), L: r(e.L), W: r(e.W), d: r(e.d), B: r(Math.min(e.L, e.W)), rot_graus: r(e.rot || 0),
       cantos: cantosSapata(e).map(([x, y]) => [r(x - o.x0), r(y - o.y0)]),
-      carga_kN: r(e.carga || 0), grupo: e.grupo || ""
+      carga_kN: r(e.carga || 0), grupo: e.grupo || "",
+      ...(classeDe(e) === "isolada" ? {} : { tipo: e.classe }),
+      ...(e.pil ? { pilares: e.pil.map(p => ({ nome: p.nome, dx: r(p.dx), dy: r(p.dy), a: r(p.a), b: r(p.b), carga_kN: r(p.carga) })) } : {}),
+      ...(e.div ? { divisa: { ...e.div }, viga: e.viga && e.viga.ate ? { ...e.viga } : null } : {}),
+      ...(e.par ? { corrida: { carga_kN_m: r(e.par.q), parede: r(e.par.esp), exc: r(e.par.exc), continua: e.par.continua } } : {})
     });
   }
   const d = dom ? { xmin: r(dom.xmin - o.x0), xmax: r(dom.xmax - o.x0), ymin: r(dom.ymin - o.y0), ymax: r(dom.ymax - o.y0), profundidade: r(dom.profundidade), folga_lateral: r(dom.margem) } : null;
@@ -669,6 +745,7 @@ function contrato() {
     unidades: { comprimento: "m", forca: "kN", angulo: "graus" },
     convencoes: {
       z: "z = 0 na superficie do terreno; negativo para baixo (profundidade = -z)",
+      tipos: "tipo = isolada (sem o campo), divisa, associada ou corrida; pilares com dx e dy a partir do centro da sapata, nos eixos dela; viga = viga de equilibrio ate outra sapata",
       sapata: "cz = z do plano da sapata; L em x e W em y antes da rotacao; rot_graus anti-horario a partir de x; cantos ja rotacionados (coordenadas locais)",
       coordenadas: "x, y locais = globais - origem_global"
     },
@@ -680,11 +757,26 @@ function contrato() {
     app: { padroes: S.padroes, origem: S.origem, dominio: S.dominio }
   };
 }
+function tiposDoArquivo(s) {
+  const c = s.tipo || "isolada"; if (c === "isolada") return {};
+  if (!CLASSES[c]) throw new Error(`${s.nome}: tipo de sapata desconhecido (${c}).`);
+  if (c === "corrida") { const k = s.corrida || {}; return { classe: c, carga: (k.carga_kN_m || 0) * s.L, par: { q: k.carga_kN_m || 0, esp: k.parede || .2, exc: k.exc || 0, continua: !!k.continua } }; }
+  const pil = (s.pilares || []).map((p, i) => ({ nome: p.nome || "P" + (i + 1), dx: p.dx, dy: p.dy, a: p.a, b: p.b, carga: p.carga_kN || 0 }));
+  if (!pil.length) throw new Error(`${s.nome}: faltam os pilares no arquivo.`);
+  const o = { classe: c, pil, carga: pil.reduce((a, p) => a + p.carga, 0) };
+  if (c === "divisa") {
+    const p = pil[0], f = { "x-": s.L / 2 + p.dx - p.a / 2, "x+": s.L / 2 - p.dx - p.a / 2, "y-": s.W / 2 + p.dy - p.b / 2, "y+": s.W / 2 - p.dy - p.b / 2 };
+    const lado = Object.keys(f).reduce((a, b) => f[b] < f[a] ? b : a);
+    o.div = s.divisa || { lado, folga: +f[lado].toFixed(4), desl: lado[0] === "x" ? p.dy : p.dx };
+    o.viga = s.viga && s.viga.ate ? { ate: s.viga.ate, b: s.viga.b, h: s.viga.h, cob: s.viga.cob ?? .04 } : null;
+  }
+  return o;
+}
 function carregarContrato(obj) {
   if (!obj || obj.formato !== "locacao-fundacoes-plaxis3d") throw new Error("JSON não é um contrato de locação (campo formato).");
   const og = obj.origem_global || { x: 0, y: 0 };
   const els = [];
-  for (const s of obj.sapatas || []) els.push(ensureFields({ id: uid(), tipo: "sapata", nome: s.nome, x: isFinite(s.x_global) ? s.x_global : s.x + og.x, y: isFinite(s.y_global) ? s.y_global : s.y + og.y, L: s.L, W: s.W, d: s.d, cz: s.cz, rot: s.rot_graus || 0, carga: s.carga_kN || 0, grupo: s.grupo || "", fonte: "json" }));
+  for (const s of obj.sapatas || []) els.push(ensureFields({ id: uid(), tipo: "sapata", nome: s.nome, x: isFinite(s.x_global) ? s.x_global : s.x + og.x, y: isFinite(s.y_global) ? s.y_global : s.y + og.y, L: s.L, W: s.W, d: s.d, cz: s.cz, rot: s.rot_graus || 0, carga: s.carga_kN || 0, grupo: s.grupo || "", fonte: "json", ...tiposDoArquivo(s) }));
   const nEst = (obj.estacas || []).length;
   if (nEst && !els.length) throw new Error("Este arquivo só tem estacas: abra no programa de estacas.");
   pushHist();
@@ -1105,6 +1197,18 @@ function drawEl(e, isSel, isHov, lbl) {
     ctx.fillStyle = isSel ? "rgba(21,102,209,0.45)" : "rgba(21,102,209,0.22)"; ctx.fill();
     ctx.strokeStyle = blue; ctx.lineWidth = isSel ? 2.4 : (isHov ? 2 : 1.3); ctx.stroke();
   }
+  for (const p of pilaresDe(e)) {
+    const q = cantosPilar(e, p).map(c => toScr(c[0], c[1]));
+    ctx.beginPath(); q.forEach((c, i) => i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1])); ctx.closePath();
+    ctx.fillStyle = "rgba(20,35,59,0.75)"; ctx.fill();
+  }
+  if (e.div) {   // linha da divisa
+    const x = e.div.lado[0] === "x", s = e.div.lado[1] === "+" ? 1 : -1, k = x ? e.L : e.W, m = (x ? e.W : e.L) / 2 + .3;
+    const [a, b] = [-m, m].map(v => noMundo(e, x ? s * k / 2 : v, x ? v : s * k / 2)).map(c => toScr(c[0], c[1]));
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = "#b3261e"; ctx.lineWidth = 2; ctx.stroke();
+    const v = e.viga && redistribuicao(e);
+    if (v) { const [c, d] = [v.P, v.Q].map(c => toScr(c[0], c[1])); ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.strokeStyle = "rgba(20,35,59,0.45)"; ctx.lineWidth = Math.max(3, e.viga.b * view.scale); ctx.stroke(); }
+  }
   const [sx, sy] = toScr(e.x, e.y);
   ctx.fillStyle = blue; ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, 2 * Math.PI); ctx.fill();
   if (lbl && (S.elementos.length < 800 || view.scale > 25)) {
@@ -1138,7 +1242,7 @@ cv.addEventListener("mousedown", ev => {
   if (ev.button !== 0) return;
   if (mode === "sapata") {
     const [x, y] = snapped(wx, wy);
-    pushHist(); const e = novaSapata(x, y); S.elementos.push(e); sel = new Set([e.id]); refreshAll(); return;
+    pushHist(); const e = novaSapata(x, y, { classe: $("novoTipo").value }); S.elementos.push(e); sel = new Set([e.id]); refreshAll(); return;
   }
   const h = hitTest(wx, wy);
   if (h) {
@@ -1158,7 +1262,7 @@ window.addEventListener("mousemove", ev => {
   $("stX").textContent = fmt(wx, 3); $("stY").textContent = fmt(wy, 3); $("stL").textContent = fmt(wx - o.x0, 2) + " ; " + fmt(wy - o.y0, 2);
   if (!drag) {
     if (ev.target !== cv) return;
-    if (mode === "sapata") { const [x, y, k] = snapped(wx, wy); ghost = novaSapata(x, y, { nome: "·" }); $("stSnap").textContent = k ? "captura: " + k : ""; }
+    if (mode === "sapata") { const [x, y, k] = snapped(wx, wy); ghost = novaSapata(x, y, { nome: "·", classe: $("novoTipo").value }); $("stSnap").textContent = k ? "captura: " + k : ""; }
     else { ghost = null; snapInfo = null; const h = hitTest(wx, wy); const hid = h ? h.id : null; if (hid !== hover) { hover = hid; } cv.style.cursor = h ? "move" : (spaceDown ? "grab" : "default"); $("stSnap").textContent = h ? h.nome : ""; }
     draw(); return;
   }
@@ -1201,6 +1305,7 @@ cv.addEventListener("dblclick", ev => {
   if (h) { const row = document.querySelector(`tr[data-id="${h.id}"] td.nm input`); if (row) { row.focus(); row.select(); row.scrollIntoView({ block: "nearest" }); } }
 });
 function setMode(m) { mode = m; document.querySelectorAll(".tool[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === m)); ghost = null; cv.style.cursor = m === "sel" ? "default" : "crosshair"; draw(); }
+$("novoTipo").onchange = () => { setMode("sapata"); $("novoTipo").blur(); };
 document.querySelectorAll(".tool[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 function inField(ev) { const t = ev.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"); }
 window.addEventListener("keydown", ev => {
@@ -1242,12 +1347,13 @@ function renderTable() {
     const cor = "rgb(21,102,209)";
     let h = `<tr data-id="${e.id}" class="${sel.has(e.id) ? "sel" : ""}"><td><span class="tag" style="background:${cor}"></span></td>`;
     h += `<td class="nm"><input data-f="nome" value="${esc(e.nome)}"></td>`;
+    h += `<td><select data-f="classe">${Object.keys(CLASSES).map(c => `<option${c === classeDe(e) ? " selected" : ""}>${c}</option>`).join("")}</select></td>`;
     h += `<td><input data-f="x" value="${fmt(e.x, 3)}"></td><td><input data-f="y" value="${fmt(e.y, 3)}"></td>`;
-    for (const c of COLS) h += `<td><input data-f="${c.k}" value="${fmt(e[c.k], 3)}"></td>`;
+    for (const c of COLS) h += `<td><input data-f="${c.k}" value="${fmt(e[c.k], 3)}"${c.k === "carga" && classeDe(e) === "associada" ? ' disabled title="Soma dos pilares: edite na aba Sapatas"' : ""}></td>`;
     h += `<td><input data-f="grupo" value="${esc(e.grupo || "")}" style="font-family:var(--sans)"></td><td><button class="xbtn" data-del="1" title="Apagar">×</button></td></tr>`;
     rows.push(h);
   }
-  $("tbody").innerHTML = rows.join("") + (list.length > MAX ? `<tr><td colspan="12" class="note" style="padding:8px">Mostrando ${MAX} de ${list.length}; use o filtro.</td></tr>` : "");
+  $("tbody").innerHTML = rows.join("") + (list.length > MAX ? `<tr><td colspan="13" class="note" style="padding:8px">Mostrando ${MAX} de ${list.length}; use o filtro.</td></tr>` : "");
   const n = S.elementos.length, txt = `${n} sapata${n === 1 ? "" : "s"}`;
   $("tCount").textContent = txt + (sel.size ? ` · ${sel.size} selecionada${sel.size === 1 ? "" : "s"}` : "");
   $("pillCount").textContent = txt;
@@ -1257,10 +1363,11 @@ $("tbody").addEventListener("change", ev => {
   const tr = ev.target.closest("tr"); if (!tr) return; const e = S.elementos.find(x => x.id === tr.dataset.id); if (!e) return;
   const f = ev.target.dataset.f, val = ev.target.value;
   pushHist();
-  if (f === "nome") e.nome = val.trim();
+  if (f === "nome") { const novo = val.trim(); for (const o of S.elementos) if (o.viga && o.viga.ate === e.nome) o.viga.ate = novo; e.nome = novo; }
+  else if (f === "classe") mudaClasse(e, val);
   else if (f === "grupo") e.grupo = val.trim();
   else if (f === "x" || f === "y") { const v = num(val); if (isFinite(v)) e[f] = v; }
-  else { const c = COLS.find(c => c.k === f); const v = num(val); if (c && isFinite(v) && (!c.pos || v > 0)) e[f] = v; }
+  else { const c = COLS.find(c => c.k === f); const v = num(val); if (c && isFinite(v) && (!c.pos || v > 0)) { if (f === "carga" && e.div) e.pil[0].carga = v; if (f === "carga" && e.par) e.par.q = v / e.L; e[f] = v; } }
   refreshAll();
 });
 $("tbody").addEventListener("click", ev => {
@@ -1314,13 +1421,14 @@ function importarColado(txt) {
     if (!isFinite(x) || !isFinite(y)) { erros.push(`linha ${li + 1}: x ou y inválido`); continue; }
     // linha de estaca (coluna tipo, ou diâmetro/comprimento sem lados): não entra
     const t = map.tipo === undefined ? "" : (c[map.tipo] || "").toLowerCase().trim();
-    if (t ? !t.startsWith("s") : (isFinite(g("D")) || isFinite(g("comp"))) && !isFinite(g("L"))) { nEst++; continue; }
+    const cl = t.startsWith("div") ? "divisa" : t.startsWith("ass") ? "associada" : t.startsWith("cor") ? "corrida" : "isolada";
+    if (t ? !/^(s|iso|div|ass|cor)/.test(t) : (isFinite(g("D")) || isFinite(g("comp"))) && !isFinite(g("L"))) { nEst++; continue; }
     const extra = { fonte: "tabela" };
     if (map.nome !== undefined && c[map.nome]) extra.nome = c[map.nome];
     extra.L = g("L"); extra.W = g("W"); if (isFinite(extra.L) && !isFinite(extra.W)) extra.W = extra.L; extra.d = g("d"); extra.cz = isFinite(g("cz")) ? g("cz") : (isFinite(g("Df")) ? -g("Df") : NaN); extra.rot = g("rot");
     extra.carga = g("carga");
     if (map.grupo !== undefined) extra.grupo = c[map.grupo] || "";
-    novos.push({ x, y, extra });
+    extra.classe = cl; novos.push({ x, y, extra });
   }
   if (nEst) erros.push(`${nEst} linha(s) de estaca ou de outro tipo ficaram de fora: aqui só entram sapatas.`);
   pushHist();
@@ -1344,9 +1452,9 @@ $("pasteExample").onclick = () => {
 };
 $("copyTable").onclick = () => copyText(tabelaTSV(), "Tabela copiada (cole no Excel)");
 function tabelaTSV() {
-  const h = ["nome", "x", "y", "L", "W", "d", "cz", "rot", "carga", "grupo"];
+  const h = ["nome", "tipo", "x", "y", "L", "W", "d", "cz", "rot", "carga", "grupo"];
   const dec = v => (v === undefined || v === null || !isFinite(v)) ? "" : fmt(v, 4).replace(".", ",");
-  return [h.join("\t")].concat(S.elementos.map(e => [e.nome, ...h.slice(1, -1).map(k => dec(e[k])), e.grupo || ""].join("\t"))).join("\n");
+  return [h.join("\t")].concat(S.elementos.map(e => [e.nome, classeDe(e), ...h.slice(2, -1).map(k => dec(e[k])), e.grupo || ""].join("\t"))).join("\n");
 }
 
 /* ---------------- DXF: interface ---------------- */
@@ -1407,6 +1515,86 @@ for (const elx of [$("dropDxf"), $("stage")]) {
   });
 }
 
+/* ---------------- painel da sapata selecionada ---------------- */
+const LADOS = { "x-": "esquerdo (−x)", "x+": "direito (+x)", "y-": "de baixo (−y)", "y+": "de cima (+y)" };
+function renderSel() {
+  const box = $("secSel"), es = S.elementos.filter(e => sel.has(e.id));
+  if (!es.length) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const campo = (k, rot, v, tit = "") => `<label class="f" title="${tit}">${rot}<input inputmode="decimal" data-c="${k}" value="${fmt(v, 3)}"></label>`;
+  if (es.length > 1) {
+    const ok = es.length <= 6 && es.every(e => classeDe(e) !== "corrida");
+    box.innerHTML = `<h3>${es.length} sapatas selecionadas</h3>` + (ok ? `<button class="btn" data-a="junta">Juntar numa associada</button><p class="note">Troca as selecionadas por uma sapata só, com um pilar no lugar de cada uma e o centro na resultante das cargas.</p>` : '<p class="note">Selecione uma só para ver pilares, viga e parede.</p>');
+    return;
+  }
+  const e = es[0], c = classeDe(e);
+  let h = `<h3>${esc(e.nome)}</h3><label class="f">Tipo<select data-c="classe">${Object.entries({ isolada: "isolada", divisa: "de divisa", associada: "associada", corrida: "corrida" }).map(([k, t]) => `<option value="${k}"${k === c ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  if (c === "isolada") h += '<p class="note">A carga entra por igual em toda a base.</p>';
+  if (c === "divisa") {
+    const p = e.pil[0];
+    h += `<div class="grid3" style="margin-top:8px"><label class="f">Lado da divisa<select data-c="div.lado">${Object.entries(LADOS).map(([k, t]) => `<option value="${k}"${k === e.div.lado ? " selected" : ""}>${t}</option>`).join("")}</select></label>`
+      + campo("div.folga", "Folga do pilar (m)", e.div.folga, "Da borda da sapata à face do pilar") + campo("div.desl", "Desvio lateral (m)", e.div.desl, "Do eixo do pilar ao eixo da sapata, ao longo da divisa")
+      + campo("pil.0.a", "Pilar em x (m)", p.a) + campo("pil.0.b", "Pilar em y (m)", p.b) + campo("pil.0.carga", "Carga (kN)", p.carga) + "</div>";
+    const outras = S.elementos.filter(o => o !== e);
+    h += `<label class="f" style="margin-top:8px">Viga de equilíbrio até<select data-c="viga.ate"><option value="">sem viga</option>${outras.map(o => `<option${e.viga && e.viga.ate === o.nome ? " selected" : ""}>${esc(o.nome)}</option>`).join("")}</select></label>`;
+    if (e.viga) {
+      h += `<div class="grid3" style="margin-top:6px">${campo("viga.b", "Largura (m)", e.viga.b)}${campo("viga.h", "Altura (m)", e.viga.h)}${campo("viga.cob", "Cobrimento (m)", e.viga.cob)}</div>`;
+      const r = redistribuicao(e);
+      if (r && r.erro) h += `<p class="ruim">${r.erro}</p>`;
+      else if (r) h += `<div class="kv"><span>Vão entre pilares</span><span>${n1(r.l, 2)} m</span><span>Excentricidade</span><span>${n1(r.e, 2)} m</span><span>Carga na sapata de divisa</span><span>${n1(p.carga)} → <b>${n1(r.R1)} kN</b></span><span>Alívio no pilar interno</span><span>${n1(r.dP)} kN</span><span>Carga na sapata interna</span><span>${n1(r.P2)} → <b>${n1(r.R2)} kN</b></span></div><p class="note">Redistribuição por estática. No PLAXIS a viga entra no modelo com as cargas originais dos pilares.</p>`;
+    }
+  }
+  if (c === "associada") {
+    h += `<table><thead><tr><th>Pilar</th><th>dx (m)</th><th>dy (m)</th><th>a (m)</th><th>b (m)</th><th>kN</th><th></th></tr></thead><tbody>${e.pil.map((p, i) => `<tr><td><input data-c="pil.${i}.nome" value="${esc(p.nome)}" aria-label="Nome do pilar ${i + 1}"></td>${["dx", "dy", "a", "b", "carga"].map(k => `<td><input inputmode="decimal" data-c="pil.${i}.${k}" value="${fmt(p[k], 3)}" aria-label="${k} do pilar ${i + 1}"></td>`).join("")}<td>${e.pil.length > 2 ? `<button class="xbtn" data-a="tira" data-i="${i}" title="Tirar o pilar">×</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
+    const F = e.carga, ex = F ? e.pil.reduce((a, p) => a + p.carga * p.dx, 0) / F : 0, ey = F ? e.pil.reduce((a, p) => a + p.carga * p.dy, 0) / F : 0;
+    h += `<div class="row"><button class="btn" data-a="mais">Mais um pilar</button><button class="btn" data-a="centra">Centrar na resultante</button></div><p class="note">dx e dy são medidos do centro da sapata, nos eixos dela. Resultante a ${n1(ex, 2)} m em x e ${n1(ey, 2)} m em y do centro.</p>`;
+  }
+  if (c === "corrida") {
+    h += `<div class="grid3" style="margin-top:8px">${campo("par.q", "Carga (kN/m)", e.par.q)}${campo("par.esp", "Parede (m)", e.par.esp)}${campo("par.exc", "Desvio da parede (m)", e.par.exc, "Do eixo da parede ao eixo da sapata, em y")}</div><label class="chk" style="margin-top:8px"><input type="checkbox" data-c="par.continua"${e.par.continua ? " checked" : ""}> sapata contínua: modelar só este trecho</label><p class="note">A parede corre ao longo de L. ${e.par.continua ? "As pontas do modelo ficam nas pontas do trecho, como planos de simetria." : "O modelo tem o comprimento real, com as pontas livres."}</p>`;
+  }
+  const foco = box.contains(document.activeElement) && document.activeElement.dataset.c;
+  box.innerHTML = h;
+  if (foco) { const el = box.querySelector(`[data-c="${foco}"]`); if (el) { el.focus(); if (el.select) el.select(); } }
+}
+$("secSel").addEventListener("change", ev => {
+  const c = ev.target.dataset.c, e = S.elementos.find(x => sel.has(x.id)); if (!c || !e) return;
+  pushHist();
+  const t = ev.target.value, v = num(t), [g, i, k] = c.split("."), pos = ["a", "b", "h", "esp", "cob"];
+  if (c === "classe") mudaClasse(e, t);
+  else if (c === "viga.ate") e.viga = t ? { b: .3, h: .6, cob: .04, ...(e.viga || {}), ate: t } : null;
+  else if (c === "div.lado") e.div.lado = t;
+  else if (c === "par.continua") e.par.continua = ev.target.checked;
+  else if (k === "nome") e.pil[+i].nome = t.trim() || "P" + (+i + 1);
+  else if (!isFinite(v) || pos.includes(k || i) && v <= 0) toast("Valor inválido.");
+  else if (g === "pil") e.pil[+i][k] = v;
+  else e[g][i] = v;
+  setTimeout(refreshAll);   // depois que o foco passar ao próximo campo
+});
+$("secSel").addEventListener("click", ev => {
+  const a = ev.target.dataset.a; if (!a) return;
+  const e = S.elementos.find(x => sel.has(x.id)); pushHist();
+  if (a === "mais") { let n = 1; while (e.pil.some(p => p.nome === "P" + n)) n++; e.pil.push({ ...e.pil.at(-1), nome: "P" + n, dx: 0, dy: 0 }); }
+  if (a === "tira") e.pil.splice(+ev.target.dataset.i, 1);
+  if (a === "centra" && e.carga > 0) {
+    const ex = e.pil.reduce((s, p) => s + p.carga * p.dx, 0) / e.carga, ey = e.pil.reduce((s, p) => s + p.carga * p.dy, 0) / e.carga;
+    [e.x, e.y] = noMundo(e, ex, ey); for (const p of e.pil) { p.dx = +(p.dx - ex).toFixed(4); p.dy = +(p.dy - ey).toFixed(4); }
+  }
+  if (a === "junta") juntar(S.elementos.filter(x => sel.has(x.id)));
+  refreshAll();
+});
+function juntar(es) {
+  const ps = es.flatMap(e => { const q = e.pil ? e.pil : [{ dx: 0, dy: 0, a: .3, b: .3, carga: e.carga }]; return q.map((p, i) => ({ nome: q.length > 1 ? e.nome + "-" + p.nome : e.nome, xy: noMundo(e, p.dx, p.dy), a: p.a, b: p.b, carga: p.carga })); });
+  const F = ps.reduce((s, p) => s + p.carga, 0), w = p => F > 0 ? p.carga / F : 1 / ps.length, x = ps.reduce((s, p) => s + w(p) * p.xy[0], 0), y = ps.reduce((s, p) => s + w(p) * p.xy[1], 0);
+  let far = [ps[0], ps[1]], dm = 0; for (const a of ps) for (const b of ps) { const d = Math.hypot(a.xy[0] - b.xy[0], a.xy[1] - b.xy[1]); if (d > dm + 1e-9) { dm = d; far = [a, b]; } }
+  let rot = Math.atan2(far[1].xy[1] - far[0].xy[1], far[1].xy[0] - far[0].xy[0]) / deg; if (rot > 90) rot -= 180; if (rot <= -90) rot += 180;
+  const c = Math.cos(rot * deg), s = Math.sin(rot * deg), cima = v => Math.ceil(v * 20 - 1e-6) / 20;
+  const pil = ps.map(p => { const u = p.xy[0] - x, v = p.xy[1] - y; return { nome: p.nome, dx: +(u * c + v * s).toFixed(4), dy: +(-u * s + v * c).toFixed(4), a: p.a, b: p.b, carga: p.carga }; });
+  const L = cima(2 * Math.max(...pil.map(p => Math.abs(p.dx) + p.a / 2)) + .6), W = cima(Math.max(es.reduce((a, e) => a + e.L * e.W, 0) / L, 2 * Math.max(...pil.map(p => Math.abs(p.dy) + p.b / 2)) + .2));
+  const n = { ...novaSapata(x, y, { fonte: "clique" }), classe: "associada", L, W, rot: +rot.toFixed(4), d: Math.max(...es.map(e => e.d)), cz: Math.min(...es.map(e => e.cz)), pil };
+  S.elementos = S.elementos.filter(e => !es.includes(e)); n.nome = nextName(); S.elementos.push(n); sel = new Set([n.id]);
+  toast(`Associada ${n.nome} criada: confira os lados e a espessura.`);
+}
+
 /* ---------------- padrões, arranjo, origem, domínio ---------------- */
 const DEF_FIELDS = [["dS_L", "sapata", "L"], ["dS_W", "sapata", "W"], ["dS_d", "sapata", "d"], ["dS_cz", "sapata", "cz"], ["dS_rot", "sapata", "rot"], ["dS_carga", "sapata", "carga"]];
 function loadDefaultsUI() { for (const [id, t, k] of DEF_FIELDS) $(id).value = S.padroes[t][k]; }
@@ -1414,7 +1602,7 @@ for (const [id, t, k] of DEF_FIELDS) $(id).addEventListener("change", () => { co
 $("applyDefaults").onclick = () => {
   if (!sel.size) { toast("Selecione sapatas na planta ou na tabela."); return; }
   pushHist();
-  for (const e of S.elementos) if (sel.has(e.id)) Object.assign(e, S.padroes.sapata);
+  for (const e of S.elementos) if (sel.has(e.id)) { const p = S.padroes.sapata; Object.assign(e, p); if (e.pil) e.pil.forEach(q => { q.carga = p.carga / e.pil.length; }); if (e.par) e.par.q = p.carga / e.L; }
   refreshAll(); toast("Padrões aplicados a " + sel.size + " sapata(s).");
 };
 $("arGo").onclick = () => {
@@ -1494,9 +1682,9 @@ $("expCopy").onclick = () => copyText(JSON.stringify(contrato(), null, 2), "JSON
 $("expCsv").onclick = () => {
   if (!S.elementos.length) return toast("Nada para exportar.");
   const o = origemAtual();
-  const h = "nome;x_local;y_local;x_global;y_global;cota_z;L;W;d;rot_graus;carga_kN;grupo";
+  const h = "nome;tipo;x_local;y_local;x_global;y_global;cota_z;L;W;d;rot_graus;carga_kN;grupo";
   const dec = v => (v === null || v === undefined || !isFinite(v)) ? "" : fmt(v, 4).replace(".", ",");
-  const rows = S.elementos.map(e => [e.nome, dec(e.x - o.x0), dec(e.y - o.y0), dec(e.x), dec(e.y), dec(e.cz), dec(e.L), dec(e.W), dec(e.d), dec(e.rot), dec(e.carga), e.grupo || ""].join(";"));
+  const rows = S.elementos.map(e => [e.nome, classeDe(e), dec(e.x - o.x0), dec(e.y - o.y0), dec(e.x), dec(e.y), dec(e.cz), dec(e.L), dec(e.W), dec(e.d), dec(e.rot), dec(e.carga), e.grupo || ""].join(";"));
   baixar(nomeBase() + "_locacao.csv", "\ufeff" + [h].concat(rows).join("\r\n"), "text/csv");
 };
 $("impJson").onclick = () => $("fileJson").click();
@@ -1512,7 +1700,7 @@ function copyText(t, msg) {
 
 /* ---------------- geral ---------------- */
 function updateSelStatus() { $("stSel").textContent = sel.size ? sel.size + " selecionado(s)" : ""; }
-function refreshAll(table = true) { if (table) renderTable(); else { document.querySelectorAll("#tbody tr").forEach(r => r.classList.toggle("sel", sel.has(r.dataset.id))); } renderExport(); updateSelStatus(); draw(); save(); }
+function refreshAll(table = true) { S.elementos.forEach(sincroniza); renderSel(); if (table) renderTable(); else { document.querySelectorAll("#tbody tr").forEach(r => r.classList.toggle("sel", sel.has(r.dataset.id))); } renderExport(); updateSelStatus(); draw(); save(); }
 let toastT = 0;
 function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
 function showTab(t) { document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p-" + t)); if (t === "exp") renderExport(); if (t === "solo") renderPerfil(); }
@@ -1587,6 +1775,13 @@ function mapa(fig, r, escolhida) {
     return `<polygon data-s="${esc(s.nome)}" points="${s.cantos.map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}" fill="${temNum(v) ? tom(f) : "#eee"}" stroke="${s.nome === escolhida ? "#14233b" : "#7f93ad"}" stroke-width="${s.nome === escolhida ? 2.5 : 1}"><title>${esc(s.nome)}: ${n1(v, 1)} mm</title></polygon>`
       + (cab ? `<text x="${X(s.x)}" y="${Y(s.y) - 1}" text-anchor="middle" font-size="11" font-weight="600" fill="${f > .5 ? "#fff" : "#14233b"}">${esc(s.nome)}</text><text x="${X(s.x)}" y="${Y(s.y) + 12}" text-anchor="middle" font-size="11" fill="${f > .5 ? "#fff" : "#14233b"}">${n1(v, 1)}</text>` : ""); }).join("");
 }
+function tabelaVigas(vs) {
+  if (!vs.length) return "";
+  const par = (a, b) => `${n1(a)} / ${temNum(b) ? n1(b) : "–"}`;
+  return `<h3 style="margin:14px 0 6px">Vigas de equilíbrio, em serviço</h3><div class="rol"><table id="tabVigas"><thead><tr><th>Viga</th><th>Pilar de divisa → sapata (kN)</th><th>Alívio (kN)</th><th>Pilar interno → sapata (kN)</th><th>M estática / PLAXIS (kNm)</th><th>V estática / PLAXIS (kN)</th><th>Seção (m)</th></tr></thead><tbody>${vs.map(v => `<tr><td>${esc(v.viga)}</td><td>${n1(v.P1_kN)} → ${n1(v.R1_kN)}</td><td>${n1(v.alivio_kN)}</td><td>${n1(v.P2_kN)} → ${n1(v.R2_kN)}</td><td>${par(v.M_estatica, v.M_modelo)}</td><td>${par(v.V_estatica, v.V_modelo)}</td><td>${n1(v.b, 2)} × ${n1(v.h, 2)}</td></tr>`).join("")}</tbody></table></div>`
+    + vs.map(v => `<p style="font-size:12.5px;margin-top:6px"><b>Armadura de ${esc(v.viga)}:</b> ${esc(v.armadura_txt)}.</p>`).join("")
+    + `<p class="note">NBR 6118, CA-50, γf = 1,4, para o maior esforço entre a estática e o PLAXIS. O momento traciona em cima. No PLAXIS a placa da sapata e o solo dividem os esforços com a viga, então o valor pode ser menor que o da estática. Falta verificar fissuração, ancoragem e torção.</p>`;
+}
 function mostrarResultado(r) {
   const g = new Map(); for (const p of r.curva || []) g.set(p.ponto, [...(g.get(p.ponto) || []), p]);
   const curva = [...g].map(([nome, ps]) => ({ nome, p: [[0, 0], ...ps.map(p => [p.carga_kN, p.recalque_mm])].filter(p => p.every(temNum)) }));
@@ -1601,7 +1796,8 @@ function mostrarResultado(r) {
     + (recs.length || temNum(fa) ? `<div class="numeros">${temNum(fa) ? `<div><b>${r.parou ? "" : "≥ "}${n1(fa, 2)} ×</b><span>carga de serviço alcançada</span></div>` : ""}${recs.length ? `<div><b>${n1(Math.max(...recs), 1)} mm</b><span>maior recalque em serviço</span></div>` : ""}${d ? `<div><b>${d.um_para ? "1/" + n1(d.um_para) : "0"}</b><span>maior distorção, entre ${esc(d.a)} e ${esc(d.b)} (${n1(d.diferenca_mm, 1)} mm em ${n1(d.distancia_m, 2)} m)</span></div>` : ""}</div>` : "")
     + ((r.avisos || []).length ? `<details${r.erro ? "" : " open"}><summary style="cursor:pointer;font-weight:600">Avisos (${r.avisos.length})</summary><ul class="warns">${r.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : "")
     + `<div class="graf">${curva.length ? `<figure id="gCurva"><figcaption>Carga × recalque <select id="selCurva">${curva.map(s => `<option>${esc(s.nome)}</option>`).join("")}</select></figcaption><svg role="img" aria-label="Curva carga por recalque"></svg><div class="dica" hidden></div></figure>` : ""}${comMapa ? `<figure id="gMapa"><figcaption>Recalque em serviço (mm)</figcaption><svg role="img" aria-label="Planta das sapatas com o recalque de cada uma"></svg></figure>` : ""}</div>`
-    + (linhas.length ? `<div class="rol"><table><thead><tr><th>Sapata</th><th>Carga de serviço (kN)</th><th>Tensão média (kPa)</th><th>Recalque (mm)</th><th>Giro (mm/m)</th><th>|M11| máx. (kNm/m)</th><th>|M22| máx. (kNm/m)</th><th>Carga a 25 mm (kN)</th><th>Carga a 10 % de B (kN)</th></tr></thead><tbody>${linhas.map(l => `<tr data-e="${esc(l.sapata)}"><td>${esc(l.sapata)}</td><td>${n1(l.carga_kN)}</td><td>${n1(l.tensao_kPa, 1)}</td><td>${n1(l.recalque_mm, 1)}</td><td>${n1(l.giro_mm_m, 2)}</td><td>${ab(l.M11_kNm_m)}</td><td>${ab(l.M22_kNm_m)}</td><td>${nao(l.F_25mm_kN, l)}</td><td>${nao(l.F_10pctB_kN, l)}</td></tr>`).join("")}</tbody></table></div><p class="note">Recalque, giro e momentos na carga de serviço, sem o peso próprio das sapatas. M11 e M22 seguem os eixos locais da placa no PLAXIS. As cargas a 25 mm e a 10 % de B vêm da curva, com todas as sapatas carregadas ao mesmo tempo.</p>` : "")
+    + (linhas.length ? `<div class="rol"><table><thead><tr><th>Sapata</th><th>Carga de serviço (kN)</th><th>Tensão média (kPa)</th><th>Recalque (mm)</th>${linhas.some(l => (l.pilares || []).length) ? "<th>Nos pilares (mm)</th>" : ""}<th>Giro (mm/m)</th><th>|M11| máx. (kNm/m)</th><th>|M22| máx. (kNm/m)</th><th>Carga a 25 mm (kN)</th><th>Carga a 10 % de B (kN)</th></tr></thead><tbody>${linhas.map(l => `<tr data-e="${esc(l.sapata)}"><td>${esc(l.sapata)}${l.tipo && l.tipo !== "isolada" ? ` <span style="color:var(--muted)">${esc(l.tipo)}</span>` : ""}</td><td>${n1(l.carga_kN)}</td><td>${n1(l.tensao_kPa, 1)}</td><td>${n1(l.recalque_mm, 1)}</td>${linhas.some(k => (k.pilares || []).length) ? `<td>${(l.pilares || []).map(p => esc(p.nome) + " " + n1(p.recalque_mm, 1)).join(" · ") || "–"}</td>` : ""}<td>${n1(l.giro_mm_m, 2)}</td><td>${ab(l.M11_kNm_m)}</td><td>${ab(l.M22_kNm_m)}</td><td>${nao(l.F_25mm_kN, l)}</td><td>${nao(l.F_10pctB_kN, l)}</td></tr>`).join("")}</tbody></table></div><p class="note">Recalque, giro e momentos na carga de serviço, sem o peso próprio das sapatas. M11 e M22 seguem os eixos locais da placa no PLAXIS. As cargas a 25 mm e a 10 % de B vêm da curva, com todas as sapatas carregadas ao mesmo tempo.</p>` : "")
+    + tabelaVigas(r.vigas || [])
     + ((r.arquivos || []).length ? `<p class="note">Arquivos: ${r.arquivos.map(a => `<a href="/resultados/${encodeURIComponent(r.id)}/${encodeURIComponent(a)}" download>${esc(a)}</a>`).join(" · ")}</p>` : ""));
   const pinta = () => {
     const c = curva.find(s => s.nome === st.s) || curva[0];
@@ -1611,7 +1807,7 @@ function mostrarResultado(r) {
   }, escolhe = s => { st.s = s; pinta(); };
   resAtual = pinta; pinta();
   if (curva.length) $("selCurva").onchange = e => escolhe(e.target.value);
-  document.querySelectorAll("#res tbody tr").forEach(tr => tr.onclick = () => escolhe(tr.dataset.e));
+  document.querySelectorAll("#res tr[data-e]").forEach(tr => tr.onclick = () => escolhe(tr.dataset.e));
   $("resPasta").onclick = () => pedir("/api/abrir_pasta", { id: r.id }).then(d => toast(d.pasta), e => toast(e.message));
 }
 window.addEventListener("resize", () => { if (resAtual && !$("res").hidden && $("res").querySelector(".graf")) resAtual(); });
@@ -1653,7 +1849,7 @@ if (LOCAL) {
 
 load(); loadDefaultsUI(); mostraModelo(); renderSolo(); renderTable(); renderExport();
 resize(); fit();
-window.__app = { S, contrato, importarColado, abrirArquivo, detectar, get dxf() { return dxf; }, parseDXF, carregarContrato, setMode, view, toW, toScr };
+window.__app = { S, redistribuicao, juntar, mudaClasse, contrato, importarColado, abrirArquivo, detectar, get dxf() { return dxf; }, parseDXF, carregarContrato, setMode, view, toW, toScr };
 </script>
 </body>
 </html>
