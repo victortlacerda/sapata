@@ -25,7 +25,12 @@ Os dez do GEO5: centrada, excêntrica, corrida, com degrau (centrada e excêntri
 
 ## Conferência
 
-`python testes/testar.py` roda as conferências. Dez relatórios reais do GEO5 estão em `testes/geo5`, e o cálculo próprio tem de
+`python testes/testar.py` roda as conferências. Vinte e dois relatórios reais do GEO5, com os dez tipos de sapata, estão em `testes/geo5`, e o cálculo próprio tem de
 bater com todos: tolerância de 2 %, com 3 % na capacidade de carga e na rotação e 4 % na zona de influência.
 
 As regras de cálculo e o que o GEO5 faz em cada uma estão em `GEO5.md`.
+
+## Sapatas no PLAXIS 3D (em desenvolvimento)
+
+`PROGRAMA_PLAXIS3D.bat` abre outro programa, independente do GEO5: loca várias sapatas em planta, monta, calcula e lê os
+resultados no PLAXIS 3D 2024.2. Ainda só foi testado com o PLAXIS simulado. Veja `PLAXIS3D.md`.
