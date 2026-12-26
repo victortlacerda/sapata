@@ -120,7 +120,7 @@ checar(perto(real["xmin"], -5.4), "corrida com comprimento real: pontas livres")
 recusa(muda(COR, lambda s: s[0].update(tipo="xis")), "desconhecido", "tipo desconhecido: recusa")
 
 # ---------------------------------------------------------------------- PLAXIS falso
-MOD = {"d": None, "malha": 2}          # malha = elementos por lado de pilar no Output falso
+MOD = {"d": None, "malha": 2, "pico": False}          # malha = elementos por lado de pilar no Output falso
 
 
 def linhas(self, passo, tipo, loc):
@@ -144,6 +144,11 @@ def linhas(self, passo, tipo, loc):
             for i in 2 * list(range((nx + 1) * (ny + 1))):
                 x, y = p["x"] + p["a"] * (i % (nx + 1) / nx - .5), p["y"] + p["b"] * (i // (nx + 1) / ny - .5)
                 out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": 9 * m, "M22": 5 * m}[k])
+        for v in MOD["d"]["vigas"] if MOD["pico"] else []:  # picos na ponta da viga e na borda da sapata, como na rodada real
+            if v["de"] == s["nome"]:
+                (x0, y0), xb = v["p1"], s["x"] + s["L"] / 2
+                for x, y, a, b in ((x0, y0, -947, 531), (x0 + .02, y0, -500, 587), (xb, y0, -597, 512), (xb - .16, y0, -502, 485), (xb - .32, y0, -419, 456)):
+                    out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": a * m, "M22": b * m}[k])
     return out
 
 
@@ -293,6 +298,13 @@ cod, q, *_ = cai("placa", 3, False)
 checar(cod == 1 and q["incompleto"] and "placas" in q["erro"] and "curva" not in q["erro"] and q["resumo"][0]["recalque_mm"] is not None, "Output cai depois das curvas: mantém o recalque lido e acusa as placas")
 qi = q
 F.Output.getcurveresults, F.Output.getresults, F.Input.view = curva0, placa0, ver0
+MOD["pico"] = True
+rp = roda(DIV)[1]
+s1 = rp["resumo"][0]
+checar(rp["ok"] and abs(s1["M11_kNm_m"] + 419 / 3) < 1e-6 and abs(s1["M11_pico_kNm_m"] + 947 / 3) < 1e-6 and perto(s1["M11_pico_x_m"], .15), "pico na ligação da viga: fica fora do |M11| e aparece como valor bruto")
+checar(abs(s1["M22_kNm_m"] - 587 / 3) < 1e-6 and s1["M22_pico_kNm_m"] == s1["M22_kNm_m"], "o |M22| sob o pilar continua valendo")
+checar(any("não conta a ligação" in a and "315,7" in a for a in rp["avisos"]), "avisa o valor bruto e o lugar")
+MOD["pico"] = False
 
 # ---------------------------------------------------------------------- tela
 try:
@@ -354,6 +366,15 @@ else:
             pg.screenshot(path=foto + "_incompleto.png")
         pg.evaluate("r => mostrarResultado(r)", {**rd, "id": "cortada", "fator_atingido": 2.149, "incompleto": None})
         checar(pg.locator("#incompleto").count() == 1, "rodada antiga com a curva cortada também aparece como incompleta")
+        pg.evaluate("r => mostrarResultado(r)", dict(rp, id="pico"))
+        checar("139,7" in pg.inner_text("#res tbody") and "bruto 315,7" in pg.inner_text("#res tbody") and "fica fora do máximo" in pg.inner_text("#notaMalha"), "tela mostra o máximo e o valor bruto")
+        if foto:
+            pg.screenshot(path=foto + "_pico.png", full_page=True)
+        velho = copy.deepcopy(rd)
+        for x in velho["resumo"]:
+            del x["M11_pico_kNm_m"]
+        pg.evaluate("r => mostrarResultado(r)", {**velho, "id": "semPico"})
+        checar("ainda inclui a ligação" in pg.inner_text("#notaMalha"), "resultado antigo da divisa: diz que o máximo inclui a ligação")
         velho = copy.deepcopy(rd)
         for q in velho["resumo"]:
             q.pop("malha")

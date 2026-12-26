@@ -116,8 +116,8 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
 | Caso | Antes | Automático | 0,035 | Nós na área: antes, automático, 0,035 |
 |---|---|---|---|---|
 | Associada | 138,3 / 126,0 | 140,4 / 131,9 | 143,7 / 137,3 | P1: 9, 65, 101; P2: 9, 101, 163 |
-| Divisa, S1 | 191,6 / 181,4 | 195,8 / 197,5 | leitura incompleta | P1: 16, 76, – |
-| Divisa, S2 | 78,0 / 59,0 | 81,8 / 60,4 | leitura incompleta | |
+| Divisa, S1 (M11 bruto) | 191,6 / 181,4 | 195,8 / 197,5 | 315,7 / 195,8 | P1: 16, 76, 217 |
+| Divisa, S2 (M11 bruto) | 78,0 / 59,0 | 81,8 / 60,4 | 82,5 / 58,8 | |
 | Corrida | 6,1 / 27,0 | 5,9 / 26,8 | não rodada | parede: 99, 539, – |
 
 **M11 e M22 já podem ser usados?** Em estudo preliminar, e com estas margens sobre a malha automática:
@@ -125,18 +125,46 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
 - **Associada: some 10 %.** Do automático para 0,035 os momentos ainda subiram 2,3 % e 4,1 %. Numa conta independente (placa em
   elementos finitos sobre molas) eles param de crescer com a malha, e com elementos de 0,075 a 0,10 m o M22 ficou de 4 a 10 % abaixo do limite.
 - **Corrida: some 10 %.** Só há duas malhas, mas de 99 para 539 nós a mudança foi menor que 5 %, e para baixo.
-- **Divisa: ainda não use.** O M22 da S1 subiu 9 % e a segunda malha fina não foi lida até o fim. Falta repetir com 0,035.
+- **Divisa, S1: some 10 %, sem usar o M11 bruto.** O M22 sob o pilar parou de subir (197,5 e 195,8). O M11 fora da ligação com a viga é
+  139,6 kNm/m; o motivo está em "Ligação da viga com a placa".
+- **Divisa, S2: ainda não use o M11.** O máximo gravado inclui a ligação, e os valores nó a nó da S2 não foram exportados. O M22 mudou 3 %.
 - **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
   malha ainda manda no resultado.
 
 A margem cobre só a malha. O solo dos exemplos é fictício, o máximo sai dentro da área do pilar (a norma define a seção de cálculo) e o
 programa não calcula a armadura das sapatas.
 
-O recalque da associada foi 17,3, 18,2 e 17,7 mm nas três malhas. Na viga da divisa, com a malha automática, M = 325 kNm (antes 318) e
-V = 198 kN (antes 205); a armadura usa o V da estática, 464 kN, que não depende da malha.
+O recalque da associada foi 17,3, 18,2 e 17,7 mm nas três malhas. Na viga da divisa, M = 318, 325 e 330 kNm e
+V = 205, 198 e 201 kN; a armadura usa o V da estática, 464 kN, que não depende da malha.
 
 O tamanho pedido é fator × fator da malha geral × diagonal do modelo, conferido com o `data.mesher3d.log`. Os nós foram contados na
 malha gravada pelo PLAXIS (`data.mesh.plxml`). O resultado mostra os nós de cada área e avisa quando há menos de dois elementos no menor lado.
+
+### Ligação da viga com a placa
+
+A viga é uma linha. Ela passa momento para a placa num ponto só: na ponta, no eixo do pilar, e onde cruza a borda da sapata. Momento
+concentrado num ponto não tem valor limite: quanto mais fina a malha, maior o pico. Na S1 da divisa, com 0,035:
+
+- **Na ponta, (0,15; 0):** M11 = −315,7 num elemento e +31 em outro, no mesmo nó. A 2 cm já é −167.
+- **Na borda, (1,50; 0):** M11 = −199, e perto de −18 a 15 cm dali. Ficou igual ao da malha automática (−195,8) porque o refino dos pilares não
+  mudou a malha da borda (nós a cada 0,15 m). **Isso não prova que o valor está certo.**
+
+Uma conta independente (placa e viga em elementos finitos, solo como molas) repetiu os dois picos. Com elementos de 0,15 até 0,025 m:
+
+| M da S1, em kNm/m | 0,15 | 0,075 | 0,05 | 0,0375 | 0,025 m |
+|---|---|---|---|---|---|
+| M11 na ponta da viga | 46 | 82 | 114 | 139 | 182 |
+| M11 na borda da sapata | 189 | 216 | 234 | 247 | 267 |
+| M11 no resto | 147 | 139 | 130 | 135 | 131 |
+| M22 sob o pilar | 160 | 173 | 175 | 177 | 180 |
+
+Os dois primeiros não param de crescer; os dois últimos, sim. Por isso o |M11| e o |M22| do resumo não contam a ligação: ficam de fora os
+nós a menos de meia espessura da placa (0,30 m no exemplo; vale meia largura da viga, se for maior). Na ponta só sai o momento na
+direção da viga, porque o outro é o que arma a sapata sob o pilar. O valor bruto e o lugar dele continuam na tela, nos avisos e no CSV
+(`M11_pico_kNm_m`, `M11_pico_x_m`, `M11_pico_y_m`). O raio de meia espessura é critério deste programa, não de norma.
+
+Na faixa excluída o momento é da viga, que é dimensionada à parte. O detalhe da ligação fica com o projetista. A direção de M11 foi
+conferida só com sapata sem rotação e viga em x. O tratamento foi testado com PLAXIS simulado e aplicado aos valores nó a nó da rodada real.
 
 ### Leitura incompleta
 
@@ -147,7 +175,7 @@ e terminou com "OK", sem placas nem viga e com fator 2,15 no lugar de 3. **Os n�
 - faltando curva, placas ou esforços da viga, o resultado sai como **INCOMPLETO**, com o que faltou, e a saída do programa é 1;
 - resultados antigos com a curva cortada também aparecem como incompletos na tela.
 
-Isso foi testado **só com PLAXIS simulado**. Não sei por que o Output caiu.
+A repetição no PLAXIS real leu tudo, em 234 s. A queda do Output foi testada **só com PLAXIS simulado**. Não sei por que ele caiu.
 
 O que as rodadas mostraram sobre os nomes do PLAXIS:
 

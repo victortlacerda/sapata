@@ -53,8 +53,7 @@ class ExtratorSapatas(Extrator):
                     break
         return por
 
-    @staticmethod
-    def _medidas(s, nos):
+    def _medidas(self, s, nos):
         """Centro, giro e momentos de uma sapata num passo. O giro vem do plano ajustado aos recalques dos nós."""
         if not nos:
             return {}
@@ -74,10 +73,14 @@ class ExtratorSapatas(Extrator):
         if det > 1e-9:
             # mm por m = 1/1000: o giro sai em mm/m
             out["gx"], out["gy"] = (sxu * syy - syu * sxy) / det, (syu * sxx - sxu * sxy) / det
+        lig = ligacoes(s, self.info.get("vigas") or [])
         for i, nome in ((3, "M11"), (4, "M22")):
-            vs = [n[i] for n in nos if n[i] is not None]
+            vs = [n for n in nos if n[i] is not None]
             if vs:
-                out[nome] = max(vs, key=abs)
+                pico = max(vs, key=lambda n: abs(n[i]))
+                fora = [n for n in vs if not any(nome in q["tira"] and math.hypot(n[0] - q["x"], n[1] - q["y"]) < q["r"] - 1e-3 for q in lig)]
+                out[nome] = max((n[i] for n in fora or vs), key=abs)
+                out[nome + "_pico"], out[nome + "_x"], out[nome + "_y"] = pico[i], pico[0], pico[1]
         return out
 
     def servico(self):
@@ -100,12 +103,14 @@ class ExtratorSapatas(Extrator):
         a = self._placas(antes[1]) if antes[1] is not None and depois[0] - alvo > 1e-6 else None
         out = {}
         for s in self.info["sapatas"]:
-            mb = self._medidas(s, b[s["nome"]])
-            if depois[0] - alvo > 1e-6:
+            nos = b[s["nome"]]
+            if depois[0] - alvo > 1e-6:                     # interpola nó a nó: a malha é a mesma nos dois passos
                 t = (alvo - antes[0]) / (depois[0] - antes[0])
-                ma = self._medidas(s, a[s["nome"]]) if a else {k: 0.0 for k in mb}
-                mb = {k: ma[k] + t * (v - ma[k]) for k, v in mb.items() if k in ma}
-            out[s["nome"]] = mb
+                ant = a[s["nome"]] if a else [(x, y, 0.0, 0.0, 0.0) for x, y, *_ in nos]
+                if [n[:2] for n in ant] != [n[:2] for n in nos]:
+                    raise RuntimeError("os nós das placas mudaram de um passo para o outro")
+                nos = [(*n[:2], *(None if u is None or v is None else u + t * (v - u) for u, v in zip(m[2:], n[2:]))) for m, n in zip(ant, nos)]
+            out[s["nome"]] = self._medidas(s, nos)
         if self.info.get("vigas"):
             t = (alvo - antes[0]) / (depois[0] - antes[0]) if depois[0] - alvo > 1e-6 else 1.0
             self.vigas = opcional(self.log, "vigas", lambda: self._vigas(antes[1], depois[1], t)) or {}
@@ -217,6 +222,12 @@ class ExtratorSapatas(Extrator):
         if grossas:
             self.avisos.append(f"malha grossa na área de carga de {', '.join(grossas[:6])}{'…' if len(grossas) > 6 else ''}: não use o maior "
                                "|M11| e |M22| dessas sapatas, nem o cortante da viga no pilar, sem comparar com uma malha mais fina.")
+        for r in res:
+            for k in ("M11", "M22"):
+                m, p = r[f"{k}_kNm_m"], r[f"{k}_pico_kNm_m"]
+                if m is not None and abs(p) > abs(m) * 1.001:
+                    self.avisos.append(f"{r['sapata']}: o |{k}| de {br(round(abs(m), 1))} kNm/m não conta a ligação com a viga de equilíbrio. O valor bruto é "
+                                       f"{br(round(abs(p), 1))} kNm/m em x = {br(r[k + '_pico_x_m'])}, y = {br(r[k + '_pico_y_m'])}: pico de ponto único, que cresce com a malha.")
         par = distorcao(self.info["sapatas"], {r["sapata"]: r for r in res})
         vigas = resumo_vigas(self.info, self.vigas)
         sem = [v["viga"] for v in vigas if v["M_modelo"] is None]
@@ -235,6 +246,25 @@ class ExtratorSapatas(Extrator):
         with open(os.path.join(pasta, "extracao_log.json"), "w", encoding="utf-8") as fh:
             json.dump(self.log, fh, ensure_ascii=False, indent=1)
         return arqs
+
+
+def ligacoes(s, vigas):
+    """Pontos em que a viga (linha) passa momento para a placa: a ponta, no pilar, e onde ela cruza a borda da sapata.
+    É momento concentrado num ponto: o pico cresce sem limite quando a malha afina. Fica fora do máximo o que está a menos de
+    meia espessura (ou meia largura da viga): na ponta, só o momento na direção da viga, porque o outro converge e é o do pilar."""
+    out = []
+    for v in vigas:
+        for no, (x0, y0), (x1, y1) in ((v["de"], v["p1"], v["p2"]), (v["ate"], v["p2"], v["p1"])):
+            if no != s["nome"]:
+                continue
+            r, a, b = max(s["d"], v["b"]) / 2, 0.0, 1.0
+            ao_longo = "M11" if abs(x1 - x0) >= abs(y1 - y0) else "M22"      # numa placa horizontal o eixo local 1 segue o x global
+            for _ in range(40):
+                m = (a + b) / 2
+                a, b = (m, b) if dentro(s, x0 + m * (x1 - x0), y0 + m * (y1 - y0), 0.0) else (a, m)
+            out += [{"x": x0, "y": y0, "r": r, "tira": (ao_longo,)},
+                    {"x": x0 + a * (x1 - x0), "y": y0 + a * (y1 - y0), "r": r, "tira": ("M11", "M22")}]
+    return out
 
 
 def malha_areas(s, nos):
@@ -279,6 +309,8 @@ def resumo(info, curva, serv):
                     if s.get("tipo") in ("divisa", "associada") else [],
                     "giro_mm_m": math.hypot(v["gx"], v["gy"]) if "gx" in v else None,
                     "M11_kNm_m": v.get("M11"), "M22_kNm_m": v.get("M22"),
+                    "M11_pico_kNm_m": v.get("M11_pico"), "M11_pico_x_m": v.get("M11_x"), "M11_pico_y_m": v.get("M11_y"),
+                    "M22_pico_kNm_m": v.get("M22_pico"), "M22_pico_x_m": v.get("M22_x"), "M22_pico_y_m": v.get("M22_y"),
                     "F_25mm_kN": interpolar(inv, 25.0) if carregada else None,
                     "F_10pctB_kN": interpolar(inv, 100.0 * s["B"]) if carregada else None})
     return out
