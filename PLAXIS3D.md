@@ -125,9 +125,10 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
 - **Associada: some 10 %.** Do automático para 0,035 os momentos ainda subiram 2,3 % e 4,1 %. Numa conta independente (placa em
   elementos finitos sobre molas) eles param de crescer com a malha, e com elementos de 0,075 a 0,10 m o M22 ficou de 4 a 10 % abaixo do limite.
 - **Corrida: some 10 %.** Só há duas malhas, mas de 99 para 539 nós a mudança foi menor que 5 %, e para baixo.
-- **Divisa, S1: some 10 %, sem usar o M11 bruto.** O M22 sob o pilar parou de subir (197,5 e 195,8). O M11 fora da ligação com a viga é
-  139,6 kNm/m; o motivo está em "Ligação da viga com a placa".
-- **Divisa, S2: ainda não use o M11.** O máximo gravado inclui a ligação, e os valores nó a nó da S2 não foram exportados. O M22 mudou 3 %.
+- **Divisa, S1: some 10 % às médias em faixa**, M11 67,6 e M22 142,6 kNm/m em 1,00 m. O valor num ponto do M11 não serve; o motivo está em
+  "Ligação da viga com a placa".
+- **Isoladas, inclusive a S2 da divisa: não use para armadura.** A carga entra por igual na base toda, sem o pilar, e a flexão do pilar não
+  aparece: a S2 dá 17 kNm/m, e o balanço de 1,2 m com 174 kPa daria 125.
 - **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
   malha ainda manda no resultado.
 
@@ -142,29 +143,38 @@ malha gravada pelo PLAXIS (`data.mesh.plxml`). O resultado mostra os nós de cad
 
 ### Ligação da viga com a placa
 
-A viga é uma linha. Ela passa momento para a placa num ponto só: na ponta, no eixo do pilar, e onde cruza a borda da sapata. Momento
-concentrado num ponto não tem valor limite: quanto mais fina a malha, maior o pico. Na S1 da divisa, com 0,035:
+A viga é uma linha. Ela passa momento para a placa em pontos: na ponta, no eixo do pilar, e onde cruza a borda da sapata. Momento
+concentrado num ponto não tem valor limite: quanto mais fina a malha, maior o pico. Na rodada real com 0,035, o M11 da S1 vai a −315,7 num
+nó da ponta (+31 no elemento vizinho, no mesmo nó) e a −199 na borda. O da S2 vai a −82,4 na borda.
 
-- **Na ponta, (0,15; 0):** M11 = −315,7 num elemento e +31 em outro, no mesmo nó. A 2 cm já é −167.
-- **Na borda, (1,50; 0):** M11 = −199, e perto de −18 a 15 cm dali. Ficou igual ao da malha automática (−195,8) porque o refino dos pilares não
-  mudou a malha da borda (nós a cada 0,15 m). **Isso não prova que o valor está certo.**
+Cortar um raio em volta não resolve: o M11 cresce ao longo de toda a linha da viga (−140, −167, −199), e o máximo passa a ser o valor na
+beira do corte. Por isso, nas sapatas com viga, o |M11| e o |M22| do resumo são **a maior média numa faixa de largura fixa**, procurada em
+todas as seções da placa. A largura é a da viga mais a espessura da placa (0,40 + 0,60 = 1,00 m no exemplo), ou seja, 45° a partir da viga até
+meia espessura de cada lado. Essa largura é critério deste programa, não de norma. O maior valor num ponto e o lugar dele continuam na
+tela, nos avisos e no CSV (`M11_pico_kNm_m`, `M11_pico_x_m`, `M11_pico_y_m`, `faixa_m`).
 
-Uma conta independente (placa e viga em elementos finitos, solo como molas) repetiu os dois picos. Com elementos de 0,15 até 0,025 m:
+Conta independente da S1 (placa e viga em elementos finitos, solo como molas), em kNm/m, conforme o tamanho do elemento:
 
-| M da S1, em kNm/m | 0,15 | 0,075 | 0,05 | 0,0375 | 0,025 m |
+| | 0,15 | 0,075 | 0,05 | 0,0375 | 0,025 m |
 |---|---|---|---|---|---|
-| M11 na ponta da viga | 46 | 82 | 114 | 139 | 182 |
-| M11 na borda da sapata | 189 | 216 | 234 | 247 | 267 |
-| M11 no resto | 147 | 139 | 130 | 135 | 131 |
-| M22 sob o pilar | 160 | 173 | 175 | 177 | 180 |
+| M11 num ponto, na ponta da viga | 46 | 82 | 114 | 139 | 182 |
+| M11 num ponto, na borda | 189 | 216 | 234 | 247 | 267 |
+| **M11, média em 1,00 m** | 68,1 | 68,1 | 67,9 | 67,8 | 67,8 |
+| M22 num ponto, sob o pilar | 160 | 173 | 175 | 177 | 180 |
+| **M22, média em 1,00 m** | 116,6 | 121,9 | 122,6 | 122,8 | 122,8 |
 
-Os dois primeiros não param de crescer; os dois últimos, sim. Por isso o |M11| e o |M22| do resumo não contam a ligação: ficam de fora os
-nós a menos de meia espessura da placa (0,30 m no exemplo; vale meia largura da viga, se for maior). Na ponta só sai o momento na
-direção da viga, porque o outro é o que arma a sapata sob o pilar. O valor bruto e o lugar dele continuam na tela, nos avisos e no CSV
-(`M11_pico_kNm_m`, `M11_pico_x_m`, `M11_pico_y_m`). O raio de meia espessura é critério deste programa, não de norma.
+A média não depende da malha, mas depende da largura escolhida. Com os dados reais da S1:
 
-Na faixa excluída o momento é da viga, que é dimensionada à parte. O detalhe da ligação fica com o projetista. A direção de M11 foi
-conferida só com sapata sem rotação e viga em x. O tratamento foi testado com PLAXIS simulado e aplicado aos valores nó a nó da rodada real.
+| Largura da faixa | 0,40 m | 0,70 m | 1,00 m | largura toda |
+|---|---|---|---|---|
+| M11 | 103,4 | 81,7 | 67,6 | 38,1 |
+| M22 | 168,2 | 151,6 | 142,6 | 145,4 |
+
+A armadura calculada com a média vale para aquela faixa. O M22 num ponto sob o pilar (195,8) converge e pode ser usado por quem quiser
+ficar do lado mais alto. O momento da viga é dimensionado à parte, e o detalhe da ligação fica com o projetista. A direção de M11 foi conferida
+só com sapata sem rotação e viga em x. Se os nós lidos não tiverem a forma esperada, a média não sai e o app avisa.
+
+A média foi testada com PLAXIS simulado e com os valores nó a nó lidos no PLAXIS real (`testes_plaxis3d/dados/`, solo fictício).
 
 ### Leitura incompleta
 

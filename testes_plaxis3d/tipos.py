@@ -13,7 +13,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(RAIZ), str(RAIZ / "testes_plaxis3d" / "fakes")]
 import plxscripting.easy as F  # noqa: E402
-from sapata.plaxis3d import entrada as E, servidor as SV, viga as V  # noqa: E402
+from sapata.plaxis3d import entrada as E, extrair as EX, servidor as SV, viga as V  # noqa: E402
 import programa_plaxis3d as P  # noqa: E402
 from sapata.plaxis3d.base import api as API  # noqa: E402
 from sapata.plaxis3d.base.extrair import achar_fase  # noqa: E402
@@ -123,6 +123,14 @@ recusa(muda(COR, lambda s: s[0].update(tipo="xis")), "desconhecido", "tipo desco
 MOD = {"d": None, "malha": 2, "pico": False}          # malha = elementos por lado de pilar no Output falso
 
 
+def placa_real(nome):
+    with open(Path(__file__).parent / "dados" / f"divisa_real_placa_{nome}.csv", encoding="utf-8-sig") as fh:
+        return [tuple(float(v.replace(",", ".")) for v in ln.split(";")) for ln in fh.read().split("\n")[1:] if ln.strip()]
+
+
+REAL = {n: placa_real(n) for n in ("S1", "S2")}
+
+
 def linhas(self, passo, tipo, loc):
     """Placas: recalque 12·ΣMstage + 1 mm/m em x. Vigas: M3 parabólico negativo no meio e Q12, com M2 e Q13 pequenos."""
     m, out, k = float(passo.Reached.SumMstage), [], tipo.split(".")[-1]
@@ -135,6 +143,10 @@ def linhas(self, passo, tipo, loc):
                             "M3": -600 * m * 4 * t * (1 - t) + 30 * m * (i == 20), "Q12": 450 * m * (1 - 2 * t)}[k])
         return out
     for s in MOD["d"]["sapatas"]:
+        if MOD["pico"]:                                     # placas lidas no PLAXIS real em 26/12/2026 (divisa_viga, solo fictício), em serviço
+            for x, y, a, b in REAL[s["nome"]]:
+                out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": 3 * a * m, "M22": 3 * b * m}[k])
+            continue
         for u in (-.5, -.25, 0, .25, .5):
             for w in (-.5, 0, .5):
                 x, y = s["x"] + u * s["L"], s["y"] + w * s["W"]
@@ -144,11 +156,6 @@ def linhas(self, passo, tipo, loc):
             for i in 2 * list(range((nx + 1) * (ny + 1))):
                 x, y = p["x"] + p["a"] * (i % (nx + 1) / nx - .5), p["y"] + p["b"] * (i // (nx + 1) / ny - .5)
                 out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": 9 * m, "M22": 5 * m}[k])
-        for v in MOD["d"]["vigas"] if MOD["pico"] else []:  # picos na ponta da viga e na borda da sapata, como na rodada real
-            if v["de"] == s["nome"]:
-                (x0, y0), xb = v["p1"], s["x"] + s["L"] / 2
-                for x, y, a, b in ((x0, y0, -947, 531), (x0 + .02, y0, -500, 587), (xb, y0, -597, 512), (xb - .16, y0, -502, 485), (xb - .32, y0, -419, 456)):
-                    out.append({"X": x, "Y": y, "Z": s["cz"], "Uz": -(12 * m + m * (x - s["x"])) / 1000, "M11": a * m, "M22": b * m}[k])
     return out
 
 
@@ -300,10 +307,32 @@ qi = q
 F.Output.getcurveresults, F.Output.getresults, F.Input.view = curva0, placa0, ver0
 MOD["pico"] = True
 rp = roda(DIV)[1]
-s1 = rp["resumo"][0]
-checar(rp["ok"] and abs(s1["M11_kNm_m"] + 419 / 3) < 1e-6 and abs(s1["M11_pico_kNm_m"] + 947 / 3) < 1e-6 and perto(s1["M11_pico_x_m"], .15), "pico na ligação da viga: fica fora do |M11| e aparece como valor bruto")
-checar(abs(s1["M22_kNm_m"] - 587 / 3) < 1e-6 and s1["M22_pico_kNm_m"] == s1["M22_kNm_m"], "o |M22| sob o pilar continua valendo")
-checar(any("não conta a ligação" in a and "315,7" in a for a in rp["avisos"]), "avisa o valor bruto e o lugar")
+s1, s2 = rp["resumo"]
+checar(rp["ok"] and abs(s1["M11_kNm_m"] + 67.6) < .1 and abs(s1["M22_kNm_m"] - 142.6) < .1 and s1["faixa_m"] == 1.0, "placa real: média em 1 m, viga (0,4) + espessura (0,6)")
+checar(abs(s1["M11_pico_kNm_m"] + 315.7) < .1 and perto(s1["M11_pico_x_m"], .15) and abs(s2["M11_pico_kNm_m"] + 82.4) < .1, "o maior valor num ponto continua no resultado")
+checar(any("315,7 em (0,15; 0)" in a for a in rp["avisos"]), "avisa o valor num ponto e o lugar")
+
+
+def malha_tri(n, f):
+    """Quadrado de lado 2 em 2·n² triângulos, 6 nós cada, com M11 = f(x, y) e M22 = 7 − 2x."""
+    h, out = 2 / n, []
+    for i in range(n):
+        for j in range(n):
+            q = [(i * h, j * h), (i * h + h, j * h), (i * h + h, j * h + h), (i * h, j * h + h)]
+            for c in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                for a, b in ((c[0], c[1]), (c[1], c[2]), (c[2], c[0])):
+                    for x, y in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)):
+                        out.append((x, y, 0.0, f(x, y), 7 - 2 * x))
+    return out
+
+
+tri = EX.triangulos(malha_tri(8, lambda x, y: 10 * y))
+checar(abs(EX.maior_media(tri, 3, .5) - 17.5) < 1e-9 and abs(EX.maior_media(tri, 4, .5) - 6.5) < 1e-9, "média em faixa de campo linear: igual à conta")
+checar(abs(EX.maior_media(tri, 3, 9) - 10) < 1e-9, "faixa maior que a placa: média na largura toda")
+um = [EX.maior_media(EX.triangulos(malha_tri(n, lambda x, y: n * (abs(x - 1) + abs(y - 1) < 1e-9))), 3, 1.0) for n in (8, 32)]
+checar(max(um) < 2.1 and um[1] <= um[0] * 1.05, f"pico num nó só, 4 vezes maior: a média não cresce ({um[0]:.2f} e {um[1]:.2f})")
+checar(EX.triangulos(malha_tri(2, lambda x, y: 0)[1:]) is None and rd["resumo"][0]["faixa_m"] is None and any("não consegui calcular a média" in a for a in rd["avisos"]),
+       "nós fora da forma esperada: não inventa média, e avisa")
 MOD["pico"] = False
 
 # ---------------------------------------------------------------------- tela
@@ -367,14 +396,14 @@ else:
         pg.evaluate("r => mostrarResultado(r)", {**rd, "id": "cortada", "fator_atingido": 2.149, "incompleto": None})
         checar(pg.locator("#incompleto").count() == 1, "rodada antiga com a curva cortada também aparece como incompleta")
         pg.evaluate("r => mostrarResultado(r)", dict(rp, id="pico"))
-        checar("139,7" in pg.inner_text("#res tbody") and "bruto 315,7" in pg.inner_text("#res tbody") and "fica fora do máximo" in pg.inner_text("#notaMalha"), "tela mostra o máximo e o valor bruto")
+        checar(all(x in pg.inner_text("#res tbody") for x in ("67,6", "ponto: 315,7", "média em 1,00 m", "142,6")) and "maior média" in pg.inner_text("#notaMalha"), "tela mostra a média e o valor num ponto")
         if foto:
             pg.screenshot(path=foto + "_pico.png", full_page=True)
         velho = copy.deepcopy(rd)
         for x in velho["resumo"]:
-            del x["M11_pico_kNm_m"]
+            del x["faixa_m"]
         pg.evaluate("r => mostrarResultado(r)", {**velho, "id": "semPico"})
-        checar("ainda inclui a ligação" in pg.inner_text("#notaMalha"), "resultado antigo da divisa: diz que o máximo inclui a ligação")
+        checar("não são médias em faixa" in pg.inner_text("#notaMalha"), "resultado antigo da divisa: diz que não é média e não serve")
         velho = copy.deepcopy(rd)
         for q in velho["resumo"]:
             q.pop("malha")
