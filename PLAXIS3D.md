@@ -1,8 +1,8 @@
 # Sapatas no PLAXIS 3D · em desenvolvimento
 
 Monta todas as sapatas da locação num só modelo do PLAXIS 3D 2024.2, calcula e mostra os resultados.
-**Os cinco exemplos já calcularam até o fim no PLAXIS 3D real** (24.02.00.1144, em 25 e 26/12/2026), com solo fictício. As
-correções feitas depois dessas rodadas só foram testadas com um `plxscripting` falso. É independente do programa do GEO5.
+**Os cinco exemplos já calcularam até o fim no PLAXIS 3D real** (24.02.00.1144, em 25 e 26/12/2026), com solo fictício.
+Os testes automáticos usam um `plxscripting` falso. É independente do programa do GEO5.
 
 ## Como usar
 
@@ -64,7 +64,7 @@ estar na mesma cota.
 | Malha | preset + CoarsenessFactor nas sapatas, conferido no `echo` do servidor; se não pegar, avisa | validado com uma sapata |
 | Fases | Initial (K0) → Sapatas (peso próprio) → Carga (zera deslocamentos; passo máximo 1/n) | validado |
 | Curva | um ponto no centro de cada sapata, até 20 | validado com um ponto |
-| Pilares e paredes | superfície própria dentro da base, com a carga | rodou no PLAXIS real; refino da malha nessas áreas ainda não |
+| Pilares e paredes | superfície própria dentro da base, com a carga | rodou no PLAXIS real, com refino da malha nessas áreas |
 | Viga de equilíbrio | `beam` com `beammat` elástico; M2, M3, Q12 e Q13 na carga de serviço | rodou no PLAXIS real |
 | Placas | X, Y, Z, Uz, M11, M22 nos passos em volta da carga de serviço, com interpolação | rodou no PLAXIS real com uma sapata |
 
@@ -77,7 +77,9 @@ Na corrida, o lado que conta é no máximo 1,5 × a largura; na contínua, não 
   problema numérico: confira os pontos de plastificação no PLAXIS antes de tratar como fator de segurança.
 - **Em serviço**: recalque do centro, giro (plano ajustado aos nós da placa), maior |M11| e |M22| e a maior distorção
   entre duas sapatas (diferença de recalque ÷ distância). Não incluem o peso próprio.
-- **Carga a 25 mm e a 10 % de B**, tiradas da curva, com todas as sapatas carregadas ao mesmo tempo.
+- **Carga a 25 mm e a 10 % de B**, tiradas da curva, com todas as sapatas carregadas ao mesmo tempo. Se a curva termina antes,
+  a tabela mostra "não atingida", com o último recalque e a carga dele. Se o cálculo
+  não parou antes, um múltiplo maior da carga pode chegar lá.
 - **Nos pilares**: recalque sob cada pilar das sapatas de divisa e associadas.
 - **Vigas de equilíbrio**: redistribuição, M e V por estática e pelo PLAXIS, e armadura.
 - O recalque da curva é comparado com o da placa; se não baterem, o app avisa que a curva pode estar na sapata errada.
@@ -98,16 +100,19 @@ Todas as fases terminaram com LogInfo 0 e chegaram à carga máxima pedida.
 |---|---|---|
 | `sapata_isolada.json` | 400 kN | 9,85 mm |
 | `quatro_sapatas.json` | 350 a 600 kN cada | 7,4 a 10,6 mm |
-| `associada.json` | 1.300 kN | 17,4 mm |
+| `associada.json` | 1.300 kN | 17,3 mm |
 | `divisa_viga.json` | 600 kN na divisa e 1.000 kN na interna | 15,5 e 15,9 mm |
-| `corrida_trecho.json` | 180 kN/m | 20,1 mm |
+| `corrida_trecho.json` | 180 kN/m | 20,0 mm |
 
-O que essas rodadas mostraram, já corrigido no código e **ainda sem nova rodada real**:
+Associada, divisa e corrida são da segunda rodada, já com o refino nos pilares e na parede. Ele mudou o recalque em menos de 1 %
+(17,37 para 17,28 mm na associada; 20,14 para 20,02 mm na corrida). Na corrida, a carga a 10 % de B não saiu porque a curva terminou
+em 119,88 mm, e o limite é 120 mm.
 
-- **Refino nos pilares e na parede.** O da base foi aceito, mas o das áreas internas foi recusado, porque `Polygon_2_1` não existe
-  no modo Mesh. O programa agora pergunta ao grupo `Polygon_2` quais são os pedaços dele. Na próxima rodada, confira em
-  `modelo_info.json` a linha `refino S1 P1: Polygon_2 = ...`.
-- **Fase Carga no Output.** O nome vem com sufixo (`Carga [Phase_2]`). A leitura dava certo por usar a última fase; agora ignora o sufixo.
+O que as rodadas mostraram sobre os nomes do PLAXIS:
+
+- **Refino.** No modo Mesh, `Polygon_N` é um grupo de pedaços. O da base é `Polygon_1_1`; o da área do pilar é
+  `Polygon_1_Polygon_2_1`, e `Polygon_2_1` não existe. O programa pergunta ao grupo quais são os pedaços.
+- **Fase Carga no Output.** O nome vem com sufixo (`Carga [Phase_2]`), que o programa ignora.
 - **`activate`** da placa, da viga e das cargas só é aceito com o objeto buscado de novo em `g_i` (opção 2 de `api.ativar`).
 
 ### Cortante da viga de equilíbrio
@@ -120,8 +125,15 @@ Em `divisa_viga.json`, o PLAXIS deu M = 318 kNm e V = 205 kN; a estática dá 30
 - Uma conta independente (placa e viga em elementos finitos, solo como molas ou semiespaço elástico) deu V de 170 a 190 kN e M de
   260 a 320 kNm. Com a placa mil vezes menos rígida, V na viga subiu para 314 kN.
 
-A armadura usa o maior valor de cada um, então os estribos continuam dimensionados para 464 kN. O ponto do maior V não ficou gravado nessa
-rodada; as próximas gravam o diagrama em `sapatas_vigas_esforcos.csv`.
+O diagrama lido na segunda rodada (`sapatas_vigas_esforcos.csv`; s medido do pilar de divisa) confirma isso:
+
+- O maior V está na face do pilar (s = 0,15 m) e o maior M na borda interna da sapata (s = 1,35 m), como na estática.
+- Dentro da sapata, o cortante da viga explica só 187 dos 318 kNm. Outros 118 kNm entram em saltos nos nós, passados pela placa, e
+  13 kNm já estão na ponta da viga. Fora da sapata não há saltos, e a variação de M é igual à área de V.
+- No vão livre, V vai de 33 a 138 kN, enquanto a estática dá 82 kN constantes. São 105 kN de reação do solo sob a viga, que a estática não tem.
+
+A armadura usa o maior M e o maior V em toda a viga: os estribos continuam dimensionados para 464 kN. **Não encurte as barras de cima
+pelo diagrama da estática**: no vão, o momento do PLAXIS chega a ser maior (218 contra 169 kNm em s = 2,93 m).
 
 Os solos dos exemplos são inventados, só para teste. Se algo falhar, o motivo fica em `modelo_info.json` e `extracao_log.json`.
 

@@ -7,8 +7,7 @@
   [tutorial]    = log de comandos oficial da Bentley, Tutorial 2 do PLAXIS 3D ("Excavation in sand"): beammat com seção
                   "User-defined" (Gamma, A, I2, I3, E), beam e setmaterial de Line_N.Beam;
   [rodou]       = no PLAXIS 3D 24.02 real, em 26/12/2026: várias sapatas, girada, enterrada, camadas, vários pontos de
-                  curva, carga na área do pilar ou da parede e viga de equilíbrio;
-  [não testado] = no PLAXIS real, o refino da malha na área do pilar ou da parede (ver _refinar).
+                  curva, carga e refino na área do pilar ou da parede e viga de equilíbrio.
 O solo (modelos constitutivos), o log dos comandos e a leitura das fases vêm de base/modelo.py.
 """
 from __future__ import annotations
@@ -44,8 +43,8 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
 
     def _refinar(self, poly, nome, valor):
         """Refina os pedaços da superfície no modo Mesh. Ali Polygon_N vira um grupo com os pedaços em que ela foi cortada:
-        a sapata tem Polygon_1_1, mas a área do pilar não tem Polygon_2_1, porque divide o pedaço com a sapata (visto no
-        PLAXIS real). Por isso os nomes vêm do grupo. Só vale se o echo do servidor devolver o valor pedido."""
+        a sapata tem Polygon_1_1, mas a área do pilar não tem Polygon_2_1: o pedaço, que ela divide com a sapata, se chama
+        Polygon_1_Polygon_2_1 (visto no PLAXIS real). Por isso os nomes vêm do grupo. Só vale se o echo do servidor devolver o valor pedido."""
         g, n = self.g_i, nome_de(poly)
 
         def folhas(obj, nivel=0):

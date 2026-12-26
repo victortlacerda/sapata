@@ -82,7 +82,7 @@ class Grupo(Obj):
 
 def modo_mesh(entrada, divide, eco=None):
     """Troca cada Polygon_N por um grupo, como no PLAXIS real. `divide` = {área interna: superfície que ela corta}: o
-    pedaço comum tem um nome só, o da primeira superfície (Polygon_1_2), e Polygon_2_1 não existe."""
+    pedaço comum se chama Polygon_1_Polygon_2_1 (nome lido no PLAXIS real), e Polygon_2_1 não existe."""
     ped = {}
 
     def novo(nome):
@@ -91,7 +91,7 @@ def modo_mesh(entrada, divide, eco=None):
         return o
     for n in [n for n in entrada.objs if re.fullmatch(r"Polygon_\d+", n)]:
         if n in divide:
-            o = novo(f"{divide[n]}_{len(ped[divide[n]]) + 1}")
+            o = novo(f"{divide[n]}_{n}_1")
             ped[divide[n]].append(o)
             ped[n] = [o]
         else:

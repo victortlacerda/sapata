@@ -305,6 +305,18 @@ else:
             pg.screenshot(path=os.environ["PRINT"] + "_res.png", full_page=True)
         pg.evaluate("r => mostrarResultado(r)", dict(r1, id="parou"))
         checar("chegou a 2,40 ×" in pg.inner_text("#res .erro") and "não atingida" in pg.inner_text("#res table"), "explica a parada antes do múltiplo")
+        r3 = copy.deepcopy(r1)
+        maior = max(x["recalque_mm"] for x in r3["curva"] if x["ponto"] == "S1")
+        for q in r3["curva"]:
+            if q["ponto"] == "S1":
+                q["recalque_mm"] *= 99.96 * r3["sapatas"][0]["B"] / maior
+        r3["resumo"][0]["F_10pctB_kN"] = None
+        pg.evaluate("r => mostrarResultado(r)", dict(r3, id="quase"))
+        lim = f"{100 * r3['sapatas'][0]['B']:.1f}".replace(".", ",")
+        ult = f"{100 * r3['sapatas'][0]['B'] - .1:.1f}".replace(".", ",")
+        checar(f"{ult} de {lim} mm, com" in pg.inner_text("#res tbody tr"), "10 % de B quase atingido: mostra até onde a curva foi")
+        if os.environ.get("PRINT"):
+            pg.screenshot(path=os.environ["PRINT"] + "_quase.png", full_page=True)
         if os.environ.get("PRINT"):
             pg.screenshot(path=os.environ["PRINT"] + "_parou.png")
         pg.evaluate("r => mostrarResultado(r)", dict(r2, id="antes"))

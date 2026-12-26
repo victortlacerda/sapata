@@ -198,9 +198,9 @@ checar(all(perto(x, y) for x, y in zip(beam[1] + beam[2], (.15, 0, -1, 5.15, 0, 
 sup = [c[1:] for c in F.LOG if c[0] == "surface"]
 checar(len(sup) == 3 and {tuple(round(x, 6) for x in p[:2]) for p in sup[1]} == {(0, -.15), (.3, -.15), (.3, .15), (0, .15)}, "área do pilar de divisa encostada na divisa")
 checar(perto(sets["SurfaceLoad_1"]["sigz"], -3 * 600 / .09) and perto(sets["SurfaceLoad_2"]["sigz"], -3 * 1000 / 5.76), "cargas originais dos pilares, sem somar a redistribuição")
-checar(("Beam_1", "Phase_1") in ativos() and {k for k in sets if k.startswith("Polygon")} == {"Polygon_1_1", "Polygon_1_2", "Polygon_3_1"}, "viga entra na fase Sapatas; refino nos pedaços que existem no modo Mesh")
+checar(("Beam_1", "Phase_1") in ativos() and {k for k in sets if k.startswith("Polygon")} == {"Polygon_1_1", "Polygon_1_Polygon_2_1", "Polygon_3_1"}, "viga entra na fase Sapatas; refino nos pedaços que existem no modo Mesh")
 lg = json.load(open(pasta / "modelo_info.json", encoding="utf-8"))["log_api"]
-checar("refino S1 P1: Polygon_2 = Polygon_1_2" in lg and not any("[ignorado]" in x for x in lg), "refino da área do pilar aceito e registrado com o nome do pedaço")
+checar("refino S1 P1: Polygon_2 = Polygon_1_Polygon_2_1" in lg and not any("[ignorado]" in x for x in lg), "refino da área do pilar aceito e registrado com o nome do pedaço")
 lx = json.load(open(pasta / "extracao_log.json", encoding="utf-8"))
 checar(not any("[ignorado]" in x for x in lx), "fase Carga achada no Output com o nome interno")
 esf = (pasta / "sapatas_vigas_esforcos.csv").read_text(encoding="utf-8-sig").splitlines()
