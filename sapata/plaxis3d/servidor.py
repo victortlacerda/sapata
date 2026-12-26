@@ -58,8 +58,13 @@ def executar(s_i, g_i, caso, der, avisos, pasta, senha, calcular, eco=print):
             res.update(ex.dados)
             res["avisos"] += ex.avisos
             res["arquivos"] = [os.path.basename(a) for a in arqs.values()]
+            if res["incompleto"]:
+                res["erro"] = ("o PLAXIS calculou, mas a leitura não trouxe " + "; ".join(res["faltas"])
+                               + (". O Output parou de responder" if not ex.output_ok else "")
+                               + ". O projeto calculado está salvo; os números que aparecem são parciais. Rode de novo.")
         except Exception as e:  # noqa: BLE001
-            res["avisos"].append(f"calculou, mas a leitura dos resultados falhou: {e}")
+            res["incompleto"], res["erro"] = True, f"o PLAXIS calculou, mas a leitura dos resultados falhou: {e}"
+        res["ok"] = not res["incompleto"]
     gravar(pasta, res)
     return res
 

@@ -107,30 +107,47 @@ Todas as fases terminaram com LogInfo 0 e chegaram à carga máxima pedida.
 Associada, divisa e corrida são da segunda rodada. Na corrida, a carga a 10 % de B não saiu porque a curva terminou em 119,88 mm, e o
 limite é 120 mm.
 
-### Malha sob os pilares: falta uma rodada
+### Malha sob os pilares
 
-**As duas rodadas reais não provam que os momentos junto ao pilar estão certos.** O refino foi aceito, mas não mudou a malha ali, porque
-o elemento pedido era maior que o lado do pilar. Nós contados na malha gravada pelo PLAXIS (`data.mesh.plxml`):
+Cada área de pilar ou parede tem refino próprio (`refino_pilares`). Em branco, é automático: elemento de 1/3 do menor lado. O PLAXIS
+aceita de 0,03125 a 8; o programa recusa fora de 0,03125 a 1. Nas duas primeiras rodadas esse refino não existia e a malha ali ficou
+mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
 
-| Área de carga | Nós, 1ª → 2ª rodada | Elemento pedido na 2ª |
-|---|---|---|
-| Associada, P1 (0,30 × 0,30 m) | 9 → 9 | 0,57 m |
-| Associada, P2 (0,30 × 0,50 m) | 9 → 9 | 0,57 m |
-| Divisa, P1 (0,30 × 0,30 m) | 16 → 16 | 0,36 m |
-| Corrida, parede (2,00 × 0,20 m) | 91 → 99 | 0,19 m |
+| Caso | Antes | Automático | 0,035 | Nós na área: antes, automático, 0,035 |
+|---|---|---|---|---|
+| Associada | 138,3 / 126,0 | 140,4 / 131,9 | 143,7 / 137,3 | P1: 9, 65, 101; P2: 9, 101, 163 |
+| Divisa, S1 | 191,6 / 181,4 | 195,8 / 197,5 | leitura incompleta | P1: 16, 76, – |
+| Divisa, S2 | 78,0 / 59,0 | 81,8 / 60,4 | leitura incompleta | |
+| Corrida | 6,1 / 27,0 | 5,9 / 26,8 | não rodada | parede: 99, 539, – |
 
-Nove nós são dois triângulos, a malha mínima. Na divisa, a malha inteira ficou igual. O que isso afeta:
+**M11 e M22 já podem ser usados?** Em estudo preliminar, e com estas margens sobre a malha automática:
 
-- **Não use ainda** o maior |M11| e |M22| da associada (138 e 126 kNm/m), da S1 da divisa (192 e 181 kNm/m) e da corrida (6 e 27 kNm/m),
-  nem o V do PLAXIS na viga junto ao pilar (205 kN). A armadura da viga usa o V da estática (464 kN), que não depende da malha.
-- O maior M da viga fica na borda da sapata, longe do pilar, e bate com a estática e com a conta independente.
-- Recalque, giro e curva dependem mais da malha do solo e da sapata inteira; ainda não foram comparados com uma malha mais fina.
-- Nas isoladas a carga cobre a base toda, então não há área de pilar.
+- **Associada: some 10 %.** Do automático para 0,035 os momentos ainda subiram 2,3 % e 4,1 %. Numa conta independente (placa em
+  elementos finitos sobre molas) eles param de crescer com a malha, e com elementos de 0,075 a 0,10 m o M22 ficou de 4 a 10 % abaixo do limite.
+- **Corrida: some 10 %.** Só há duas malhas, mas de 99 para 539 nós a mudança foi menor que 5 %, e para baixo.
+- **Divisa: ainda não use.** O M22 da S1 subiu 9 % e a segunda malha fina não foi lida até o fim. Falta repetir com 0,035.
+- **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
+  malha ainda manda no resultado.
 
-Agora cada área de pilar ou parede tem refino próprio (`refino_pilares`). Em branco, é automático: elemento de 1/3 do menor lado. O
-resultado mostra os nós e o tamanho do elemento em cada área e avisa quando há menos de dois elementos no menor lado. **Isso só foi
-testado com PLAXIS simulado.** O tamanho pedido é fator × fator da malha geral × diagonal do modelo, conferido com o
-`data.mesher3d.log` das rodadas reais.
+A margem cobre só a malha. O solo dos exemplos é fictício, o máximo sai dentro da área do pilar (a norma define a seção de cálculo) e o
+programa não calcula a armadura das sapatas.
+
+O recalque da associada foi 17,3, 18,2 e 17,7 mm nas três malhas. Na viga da divisa, com a malha automática, M = 325 kNm (antes 318) e
+V = 198 kN (antes 205); a armadura usa o V da estática, 464 kN, que não depende da malha.
+
+O tamanho pedido é fator × fator da malha geral × diagonal do modelo, conferido com o `data.mesher3d.log`. Os nós foram contados na
+malha gravada pelo PLAXIS (`data.mesh.plxml`). O resultado mostra os nós de cada área e avisa quando há menos de dois elementos no menor lado.
+
+### Leitura incompleta
+
+Na divisa com 0,035 o PLAXIS calculou até o fim em 127 s, mas o Output parou de responder durante a leitura. O programa insistiu por 772 s
+e terminou com "OK", sem placas nem viga e com fator 2,15 no lugar de 3. **Os números dessa rodada não valem.** Agora:
+
+- se o Output cair, o programa abre de novo uma vez e relê a etapa; se cair outra vez, para na hora;
+- faltando curva, placas ou esforços da viga, o resultado sai como **INCOMPLETO**, com o que faltou, e a saída do programa é 1;
+- resultados antigos com a curva cortada também aparecem como incompletos na tela.
+
+Isso foi testado **só com PLAXIS simulado**. Não sei por que o Output caiu.
 
 O que as rodadas mostraram sobre os nomes do PLAXIS:
 

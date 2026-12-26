@@ -19,7 +19,7 @@ import math
 import os
 import re
 
-from .api import ErroPlaxis, conectar, opcional, tentar, valor
+from .api import ErroPlaxis, caiu, conectar, opcional, tentar, valor
 
 DEC = ","
 
@@ -42,7 +42,9 @@ def mstage(passo):
     for nome in ("SumMstage", "SumMStage", "Mstage"):
         try:
             return float(valor(getattr(passo.Reached, nome)))
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            if caiu(e):
+                raise
             continue
     raise ErroPlaxis("SumMstage não encontrado no passo")
 
@@ -53,7 +55,9 @@ def achar_fase(log, fases, nome):
     for f in fases:
         try:
             lidas.append(str(valor(f.Identification)))
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            if caiu(e):
+                raise
             continue
         if re.sub(r"\s*\[[^\[\]]*\]\s*$", "", lidas[-1]) == nome:
             return f

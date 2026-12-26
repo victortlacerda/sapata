@@ -452,14 +452,14 @@ const view = { cx: 0, cy: 0, scale: 40 }; // px por metro
 const PADRAO = { fck_MPa: 25, fator_carga: 3, passos: 30, malha: "medium", refino: 0.25, refino_pilares: null }, CHAVE_MODELO = "sapatas-plaxis3d-modelo";
 let mod = { ...PADRAO };
 try { mod = { ...mod, ...JSON.parse(localStorage.getItem(CHAVE_MODELO) || "{}") }; } catch (e) { }
-const FAIXA = { fck_MPa: v => v >= 10 && v <= 50, fator_carga: v => v >= 1, passos: v => v >= 1, refino: v => v > 0 && v <= 1, refino_pilares: v => v > 0 && v <= 1 };
+const FAIXA = { fck_MPa: v => v >= 10 && v <= 50, fator_carga: v => v >= 1, passos: v => v >= 1, refino: v => v >= 0.03125 && v <= 1, refino_pilares: v => v >= 0.03125 && v <= 1 };
 const mostraModelo = () => { for (const k in PADRAO) $("sap_" + k).value = mod[k] ?? ""; };
 const guardaModelo = () => { try { localStorage.setItem(CHAVE_MODELO, JSON.stringify(mod)); } catch (e) { } };
 for (const k in PADRAO) $("sap_" + k).addEventListener("change", () => {
   const el = $("sap_" + k);
   if (k === "malha") mod.malha = el.value;
   else if (k === "refino_pilares" && !el.value.trim()) mod[k] = null;
-  else { const v = num(el.value); if (isFinite(v) && FAIXA[k](v)) mod[k] = k === "passos" ? Math.round(v) : v; else toast({ fck_MPa: "fck entre 10 e 50 MPa.", refino: "Refino maior que 0 e até 1.", refino_pilares: "Refino maior que 0 e até 1, ou em branco para o automático.", fator_carga: "O múltiplo precisa ser 1 ou mais." }[k] || "Valor inválido."); }
+  else { const v = num(el.value); if (isFinite(v) && FAIXA[k](v)) mod[k] = k === "passos" ? Math.round(v) : v; else toast({ fck_MPa: "fck entre 10 e 50 MPa.", refino: "Refino entre 0,03125 e 1.", refino_pilares: "Refino entre 0,03125 e 1, ou em branco para o automático.", fator_carga: "O múltiplo precisa ser 1 ou mais." }[k] || "Valor inválido."); }
   mostraModelo(); guardaModelo(); renderExport();
 });
 
@@ -1792,11 +1792,13 @@ function notaMalha(linhas) {
   return `<p class="note" id="notaMalha">` + (antigas.length
     ? `<b>Malha sob os pilares não conferida nesta rodada</b> (feita antes dessa verificação). Rode de novo antes de usar |M11|, |M22| ou o cortante da viga no pilar.`
     : as.length ? `Malha nas áreas de carga: ${as.map(a => `${esc(a.s)} ${esc(a.nome)}, ${n1(a.nos)} nós, elemento de ${n1(a.elemento_m, 2)} m${a.ok ? "" : " <b>(grossa)</b>"}`).join("; ")}.` : "")
-    + ` O maior |M11| e |M22| costumam estar junto ao pilar ou à parede e dependem dessa malha; recalque, giro e curva dependem menos dela.</p>`;
+    + ` O maior |M11| e |M22| costumam estar junto ao pilar ou à parede e dependem dessa malha. Antes de usar, repita com refino nos pilares de 0,035 e compare; na associada e na corrida, sem comparar, some pelo menos 10 %. Na de divisa, compare sempre.</p>`;
 }
 function mostrarResultado(r) {
   const g = new Map(); for (const p of r.curva || []) g.set(p.ponto, [...(g.get(p.ponto) || []), p]);
   const curva = [...g].map(([nome, ps]) => ({ nome, p: [[0, 0], ...ps.map(p => [p.carga_kN, p.recalque_mm])].filter(p => p.every(temNum)) }));
+  // rodadas de versões antigas não marcavam: fase concluída com a curva cortada também é leitura incompleta
+  const incompleto = r.incompleto || (r.calculado && !r.parou && temNum(r.fator_atingido) && r.fator_atingido < 0.999 * r.fator);
   const linhas = r.resumo || [], comMapa = linhas.some(l => temNum(l.recalque_mm)), st = { s: linhas[0] && linhas[0].sapata };
   const fa = r.fator_atingido, d = r.distorcao, ab = v => temNum(v) ? n1(Math.abs(v), 1) : "–";
   // sem o valor, diz até onde a curva foi: o recalque na maior carga calculada e o limite procurado
@@ -1804,6 +1806,7 @@ function mostrarResultado(r) {
     if (temNum(v)) return n1(v);
     const u = (g.get(l.sapata) || []).filter(p => temNum(p.recalque_mm) && temNum(p.carga_kN)).pop();
     if (!(l.carga_kN > 0) || !u) return "–";
+    if (incompleto) return "não lida";
     return "não atingida" + (temNum(lim) ? `<br><span style="color:var(--muted);font-size:11px">${n1(Math.floor(u.recalque_mm * 10) / 10, 1)} de ${n1(lim, 1)} mm, com ${n1(u.carga_kN)} kN</span>` : "");
   };
   const ladoB = n => { const s = (r.sapatas || []).find(s => s.nome === n); return s && temNum(s.B) ? 100 * s.B : undefined; };
@@ -1811,8 +1814,8 @@ function mostrarResultado(r) {
   const parou = r.parou && temNum(fa) ? `<div class="erro"${fa >= 1 ? ' style="border-color:#b26a00;background:#fdf8ee"' : ""}><b>${fa < 1 ? "O cálculo parou antes da carga de serviço" : "O cálculo parou antes do múltiplo pedido"}</b>: chegou a ${n1(fa, 2)} × a carga de serviço, de ${n1(r.fator, 2)} × pedidos. Pode ser ruptura do solo ou problema numérico; confira os pontos de plastificação no PLAXIS antes de tratar isso como fator de segurança.</div>`
     : r.parou ? '<div class="erro"><b>O cálculo parou antes do múltiplo pedido</b>, e não consegui ler em que carga.</div>' : "";
   abrirRes(cabRes(r.id, `<span class="note" style="margin:0">${esc(r.data || "")}</span><button class="btn" id="resPasta">Abrir pasta</button>`)
-    + (r.erro ? `<div class="erro"><b>Não deu certo.</b> ${esc(r.erro)}</div>` : r.calculado ? parou : `<p class="note">Modelo montado e salvo, sem calcular: ${esc(r.projeto || "")}</p>`)
-    + (recs.length || temNum(fa) ? `<div class="numeros">${temNum(fa) ? `<div><b>${r.parou ? "" : "≥ "}${n1(fa, 2)} ×</b><span>carga de serviço alcançada</span></div>` : ""}${recs.length ? `<div><b>${n1(Math.max(...recs), 1)} mm</b><span>maior recalque em serviço</span></div>` : ""}${d ? `<div><b>${d.um_para ? "1/" + n1(d.um_para) : "0"}</b><span>maior distorção, entre ${esc(d.a)} e ${esc(d.b)} (${n1(d.diferenca_mm, 1)} mm em ${n1(d.distancia_m, 2)} m)</span></div>` : ""}</div>` : "")
+    + (incompleto ? `<div class="erro" id="incompleto"><b>Resultado incompleto.</b> ${esc(r.erro || "A leitura do Output parou no meio: os números abaixo são parciais. Rode de novo.")}</div>` : r.erro ? `<div class="erro"><b>Não deu certo.</b> ${esc(r.erro)}</div>` : r.calculado ? parou : `<p class="note">Modelo montado e salvo, sem calcular: ${esc(r.projeto || "")}</p>`)
+    + (!incompleto && (recs.length || temNum(fa)) ? `<div class="numeros">${temNum(fa) ? `<div><b>${r.parou ? "" : "≥ "}${n1(fa, 2)} ×</b><span>carga de serviço alcançada</span></div>` : ""}${recs.length ? `<div><b>${n1(Math.max(...recs), 1)} mm</b><span>maior recalque em serviço</span></div>` : ""}${d ? `<div><b>${d.um_para ? "1/" + n1(d.um_para) : "0"}</b><span>maior distorção, entre ${esc(d.a)} e ${esc(d.b)} (${n1(d.diferenca_mm, 1)} mm em ${n1(d.distancia_m, 2)} m)</span></div>` : ""}</div>` : "")
     + ((r.avisos || []).length ? `<details${r.erro ? "" : " open"}><summary style="cursor:pointer;font-weight:600">Avisos (${r.avisos.length})</summary><ul class="warns">${r.avisos.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>` : "")
     + `<div class="graf">${curva.length ? `<figure id="gCurva"><figcaption>Carga × recalque <select id="selCurva">${curva.map(s => `<option>${esc(s.nome)}</option>`).join("")}</select></figcaption><svg role="img" aria-label="Curva carga por recalque"></svg><div class="dica" hidden></div></figure>` : ""}${comMapa ? `<figure id="gMapa"><figcaption>Recalque em serviço (mm)</figcaption><svg role="img" aria-label="Planta das sapatas com o recalque de cada uma"></svg></figure>` : ""}</div>`
     + (linhas.length ? `<div class="rol"><table><thead><tr><th>Sapata</th><th>Carga de serviço (kN)</th><th>Tensão média (kPa)</th><th>Recalque (mm)</th>${linhas.some(l => (l.pilares || []).length) ? "<th>Nos pilares (mm)</th>" : ""}<th>Giro (mm/m)</th><th>|M11| máx. (kNm/m)</th><th>|M22| máx. (kNm/m)</th><th>Carga a 25 mm (kN)</th><th>Carga a 10 % de B (kN)</th></tr></thead><tbody>${linhas.map(l => `<tr data-e="${esc(l.sapata)}"><td>${esc(l.sapata)}${l.tipo && l.tipo !== "isolada" ? ` <span style="color:var(--muted)">${esc(l.tipo)}</span>` : ""}</td><td>${n1(l.carga_kN)}</td><td>${n1(l.tensao_kPa, 1)}</td><td>${n1(l.recalque_mm, 1)}</td>${linhas.some(k => (k.pilares || []).length) ? `<td>${(l.pilares || []).map(p => esc(p.nome) + " " + n1(p.recalque_mm, 1)).join(" · ") || "–"}</td>` : ""}<td>${n1(l.giro_mm_m, 2)}</td><td>${ab(l.M11_kNm_m)}</td><td>${ab(l.M22_kNm_m)}</td><td>${nao(l.F_25mm_kN, l, 25)}</td><td>${nao(l.F_10pctB_kN, l, ladoB(l.sapata))}</td></tr>`).join("")}</tbody></table></div><p class="note">Recalque, giro e momentos na carga de serviço, sem o peso próprio das sapatas. M11 e M22 seguem os eixos locais da placa no PLAXIS. As cargas a 25 mm e a 10 % de B vêm da curva; “não atingida” quer dizer que o recalque não chegou a esse valor até a maior carga calculada. Se o cálculo não parou antes, aumente o múltiplo da carga para alcançá-lo. A curva é com todas as sapatas carregadas ao mesmo tempo.</p>` : "")

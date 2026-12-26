@@ -237,7 +237,7 @@ fs = [p["refino"] for p in der(ASS)["sapatas"][0]["pilares"]] + [der(COR)["sapat
 checar(perto(fs[0] * eg["a"], .1, 2e-3) and fs[0] == fs[1] and fs[2] < .25, f"refino automático: 1/3 do menor lado do pilar ou da parede {fs}")
 fixo = dict(copy.deepcopy(ASS), modelo_sapatas=dict(ASS.get("modelo_sapatas") or {}, refino_pilares=.25))
 checar(any("malha grossa na área de carga" in a for a in der(fixo)["avisos"]) and not any("malha grossa" in a for a in der(ASS)["avisos"]), "refino informado insuficiente: avisa antes de rodar; automático não")
-recusa(dict(fixo, modelo_sapatas={"refino_pilares": 1.5}), "refino entre 0 e 1", "refino nos pilares fora da faixa: recusa")
+recusa(dict(fixo, modelo_sapatas={"refino_pilares": 1.5}), "0,03125", "refino nos pilares fora da faixa: recusa")
 checar(perto(E.elemento_lido(25, .3, .3), .15) and perto(E.elemento_lido(9, .3, .3), .3), "tamanho de elemento pela contagem de nós")
 ml = ra["resumo"][0]["malha"]
 checar([a["nos"] for a in ml] == [25, 40] and all(a["ok"] for a in ml) and not any("malha grossa" in a for a in ra["avisos"]), f"conta os nós distintos em cada pilar {ml}")
@@ -245,6 +245,54 @@ MOD["malha"] = 1
 rg = roda(ASS)[1]
 checar([a["nos"] for a in rg["resumo"][0]["malha"]][0] == 9 and any("malha grossa" in a and "S1 P1 (9 nós" in a for a in rg["avisos"]), "9 nós no pilar, como na rodada real: avisa")
 MOD["malha"] = 2
+
+recusa(dict(fixo, modelo_sapatas={"refino": .02}), "0,03125", "refino abaixo do limite do PLAXIS: recusa")
+
+# ---------------------------------------------------------------------- Output que cai no meio da leitura (rodada real de 26/12/2026)
+class RedeCaiu(OSError):
+    """Como requests.exceptions.ConnectionError: não é a ConnectionError do Python, só tem o mesmo nome."""
+
+
+RedeCaiu.__name__ = "ConnectionError"
+curva0, placa0, ver0 = F.Output.getcurveresults, F.Output.getresults, F.Input.view
+CAI = {"em": None, "n": 0, "volta": True, "chamadas": 0, "aberturas": 0}
+
+
+def talvez_caia(f, tipo):
+    def g(self, *a):
+        CAI["chamadas"] += 1
+        if CAI["em"] == tipo:
+            CAI["n"] -= 1
+            if CAI["n"] < 0:
+                raise RedeCaiu("Max retries exceeded: WinError 10061")
+        return f(self, *a)
+    return g
+
+
+def ver(self, fase):
+    CAI["aberturas"] += 1
+    if CAI["aberturas"] > 1 and CAI["volta"]:
+        CAI["em"] = None
+    return ver0(self, fase)
+
+
+F.Output.getcurveresults, F.Output.getresults, F.Input.view = talvez_caia(curva0, "curva"), talvez_caia(placa0, "placa"), ver
+
+
+def cai(em, n, volta):
+    CAI.update(em=em, n=n, volta=volta, chamadas=0, aberturas=0)
+    return roda(DIV)
+
+
+cod, q, *_ = cai("curva", 5, True)
+checar(cod == 0 and q["ok"] and not q["incompleto"] and CAI["aberturas"] == 2 and q["resumo"] == rd["resumo"], f"Output cai uma vez: abre de novo e lê tudo ({q['erro']})")
+cod, q, pasta, _ = cai("curva", 5, False)
+checar(cod == 1 and not q["ok"] and q["incompleto"] and "curva" in q["erro"] and "parou de responder" in q["erro"] and CAI["chamadas"] < 10, f"Output cai de vez: incompleto, saída 1, e para logo ({CAI['chamadas']} leituras)")
+checar(q["fator_atingido"] == 3 and not q["parou"] and (pasta / "resultado.json").is_file(), "a fase terminou: não inventa um fator menor")
+cod, q, *_ = cai("placa", 3, False)
+checar(cod == 1 and q["incompleto"] and "placas" in q["erro"] and "curva" not in q["erro"] and q["resumo"][0]["recalque_mm"] is not None, "Output cai depois das curvas: mantém o recalque lido e acusa as placas")
+qi = q
+F.Output.getcurveresults, F.Output.getresults, F.Input.view = curva0, placa0, ver0
 
 # ---------------------------------------------------------------------- tela
 try:
@@ -300,6 +348,12 @@ else:
         checar("S1 P1, 25 nós" in pg.inner_text("#notaMalha") and "grossa" not in pg.inner_text("#notaMalha"), "tela mostra a malha no pilar")
         pg.evaluate("r => mostrarResultado(r)", dict(rg, id="grossa"))
         checar("(grossa)" in pg.inner_text("#notaMalha"), "tela marca a malha grossa no pilar")
+        pg.evaluate("r => mostrarResultado(r)", dict(qi, id="incompleta"))
+        checar("Resultado incompleto" in pg.inner_text("#incompleto") and pg.locator("#res .numeros").count() == 0 and "não lida" in pg.inner_text("#res tbody"), "tela mostra o resultado incompleto")
+        if foto:
+            pg.screenshot(path=foto + "_incompleto.png")
+        pg.evaluate("r => mostrarResultado(r)", {**rd, "id": "cortada", "fator_atingido": 2.149, "incompleto": None})
+        checar(pg.locator("#incompleto").count() == 1, "rodada antiga com a curva cortada também aparece como incompleta")
         velho = copy.deepcopy(rd)
         for q in velho["resumo"]:
             q.pop("malha")

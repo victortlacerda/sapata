@@ -34,7 +34,8 @@ MODELO = {
     "refino": 0.25,           # CoarsenessFactor da superfície das sapatas (1 = sem refino)
     "refino_pilares": None,   # o mesmo nas áreas de pilar e parede; None = automático, conforme o lado de cada uma
 }
-REFINO_MIN = 0.035            # menor fator pedido ao PLAXIS
+REFINO_MIN = 0.035            # menor fator pedido no automático
+REFINO_PLAXIS = 0.03125       # menor fator que o PLAXIS aceita (vai até 8; aqui, até 1)
 
 
 TIPOS = ("isolada", "divisa", "associada", "corrida")
@@ -224,8 +225,11 @@ def conferir(caso, dom):
         P.append("fck precisa ficar entre 10 e 50 MPa")
     if m["fator_carga"] < 1:
         P.append("o fator nas cargas precisa ser >= 1")
-    if m["passos"] < 1 or not 0 < m["refino"] <= 1 or not 0 < (m["refino_pilares"] or 1) <= 1 or not 0 <= m["nu"] < 0.5 or m["gamma_concreto"] <= 0:
-        P.append("passos >= 1, refino entre 0 e 1, Poisson do concreto entre 0 e 0,5 e peso do concreto > 0")
+    if m["passos"] < 1 or not 0 <= m["nu"] < 0.5 or m["gamma_concreto"] <= 0:
+        P.append("passos >= 1, Poisson do concreto entre 0 e 0,5 e peso do concreto > 0")
+    for k, nome in (("refino", "refino nas sapatas"), ("refino_pilares", "refino nos pilares")):
+        if m[k] is not None and not REFINO_PLAXIS <= m[k] <= 1:
+            P.append(f"{nome}: o PLAXIS aceita de 0,03125 (mais fino) a 1 (sem refino)")
     nomes = [s["nome"] for s in sap]
     for n in sorted({n for n in nomes if nomes.count(n) > 1}):
         P.append(f"nome de sapata repetido: {n}")

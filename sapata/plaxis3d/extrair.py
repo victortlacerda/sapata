@@ -16,7 +16,7 @@ import json
 import math
 import os
 
-from .base.api import opcional, tentar
+from .base.api import ConexaoPerdida, opcional, tentar
 from .base.extrair import Extrator, _n, _vals, mstage
 
 from .entrada import br, dentro, elemento_lido
@@ -145,13 +145,55 @@ class ExtratorSapatas(Extrator):
             out[v["nome"]] = {"M": pm[2], "M_inf": max(-min(Ms), 0.0), "V": abs(pv[1]), "s_M": pm[0], "s_V": pv[0], "pontos": pts}
         return out
 
+    def _ler_etapa(self, nome, ler):
+        """Uma etapa da leitura. Se o Output cair, abre de novo uma vez só; se cair outra vez, desiste das que faltam."""
+        while self.output_ok:
+            try:
+                self.eco(f"    lendo {nome}")
+                return ler()
+            except ConexaoPerdida:
+                if self.religou:
+                    self.output_ok = False
+                    break
+                self.religou = True
+                self.eco("    o Output parou de responder; abrindo de novo")
+                try:
+                    self.abrir_output()
+                except Exception as e:  # noqa: BLE001
+                    self.log.append(f"[conexão] não consegui reabrir o Output: {type(e).__name__}: {e}"[:600])
+                    self.output_ok = False
+        return None
+
+    def _faltas(self, curva, serv, fim, vigas):
+        """O que devia ter vindo do Output e não veio: qualquer item torna o resultado incompleto."""
+        out, fator = [], self.info["fator"]
+        alvos = [p["alvo"] for p in self.info["nomes"].get("curva") or []]
+        ult = {n: max([r["SumMstage"] for r in curva if r["ponto"] == n], default=None) for n in alvos}
+        if not alvos or not any(ult.values()):
+            out.append("a curva carga × recalque")
+        else:
+            topo = 1.0 if not self.info.get("parou") else max(v for v in ult.values() if v is not None)
+            curtas = [n if v is None else f"{n} (até {br(v * fator)} ×)" for n, v in ult.items() if v is None or v < topo - 1e-3]
+            if curtas:
+                out.append(f"a curva inteira de {', '.join(curtas[:6])}")
+        if any(fim.get(s["nome"]) is None for s in self.info["sapatas"]):
+            out.append("os resultados das placas")
+        elif serv and not all("M11" in v and "M22" in v for v in serv.values()):
+            out.append("os momentos das placas")
+        if serv and any(v["M_modelo"] is None for v in vigas):
+            out.append("os esforços da viga")
+        return out
+
     def extrair(self, pasta):
         self.avisos, self.vigas, self.malha = [], {}, {}
-        self.abrir_output()
-        self.eco("    lendo as curvas")
-        curva = opcional(self.log, "curva", self.curva) or []
-        self.eco("    lendo as placas")
-        serv, fim = opcional(self.log, "placas", self.servico) or ({}, {})
+        self.output_ok, self.religou = True, False
+        try:
+            self.abrir_output()
+        except ConexaoPerdida:
+            self.religou = True
+            self.abrir_output()
+        curva = self._ler_etapa("as curvas", lambda: opcional(self.log, "curva", self.curva)) or []
+        serv, fim = self._ler_etapa("as placas", lambda: opcional(self.log, "placas", self.servico)) or ({}, {})
         if not curva:
             self.avisos.append("a curva carga × recalque não veio do Output; veja extracao_log.json.")
         if not any(fim.values()):
@@ -183,8 +225,11 @@ class ExtratorSapatas(Extrator):
         for v in vigas:
             if not v["armadura"]["ok"]:
                 self.avisos.append(f"viga {v['viga']}: " + "; ".join(v["armadura"]["problemas"]) + ".")
-        self.dados = {"curva": curva, "resumo": res, "distorcao": par, "vigas": vigas, "fator": self.info["fator"],
-                      "fator_atingido": None if ms is None else ms * self.info["fator"]}
+        faltas = self._faltas(curva, serv, fim, vigas)
+        completa = not any("curva" in f for f in faltas)
+        atingido = self.info["fator"] if not self.info.get("parou") else None if ms is None or not completa else ms * self.info["fator"]
+        self.dados = {"incompleto": bool(faltas), "faltas": faltas, "curva": curva, "resumo": res, "distorcao": par, "vigas": vigas, "fator": self.info["fator"],
+                      "fator_atingido": atingido}
         os.makedirs(pasta, exist_ok=True)
         arqs = gravar(pasta, curva, res, vigas, {k: v["pontos"] for k, v in self.vigas.items()})
         with open(os.path.join(pasta, "extracao_log.json"), "w", encoding="utf-8") as fh:

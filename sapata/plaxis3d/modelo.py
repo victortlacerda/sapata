@@ -17,7 +17,7 @@ import os
 import re
 import time
 
-from .base.api import achar, ativar, conectar, definir, lista, nome_de, opcional, tentar
+from .base.api import ConexaoPerdida, achar, ativar, conectar, definir, lista, nome_de, opcional, tentar
 from .base.modelo import EstacasPlaxis3D
 
 MAX_CURVAS = 20
@@ -167,8 +167,11 @@ class SapatasPlaxis3D(EstacasPlaxis3D):
                 g_o.addcurvepoint("node", p["x"], p["y"], p["z"])
             g_o.update()
             return True
-        if opcional(log, "pontos de curva", _curva):
-            self.nomes["curva"] = pontos
+        try:
+            if opcional(log, "pontos de curva", _curva):
+                self.nomes["curva"] = pontos
+        except ConexaoPerdida:                  # quem caiu foi a janela de pontos; se for o Input, a próxima etapa acusa
+            self.avisos.append("a janela de pontos de curva do PLAXIS fechou: a curva carga × recalque não vai sair.")
 
         self.etapa("Fases: Initial (K0) -> Sapatas -> Carga")
         g.gotostages()

@@ -3,7 +3,7 @@
 
 - tentar(): tenta grafias alternativas de um comando e registra no log qual funcionou.
 - definir(): setproperties primeiro (recusa nome errado); setattr só se o proxy confirmar (.value).
-- opcional(): como tentar(), mas não interrompe (registra "[ignorado]").
+- opcional(): como tentar(), mas não interrompe (registra "[ignorado]"), salvo se a conexão caiu.
 - ativar(): acha o objeto pelo nome também nas coleções do modo Staged construction,
   onde o PLAXIS renomeia (ex.: EmbeddedBeam_1 -> EmbeddedBeam_1_1).
 - garantir_plxscripting(): acha o plxscripting, também na pasta do Python do PLAXIS.
@@ -23,6 +23,15 @@ class ErroPlaxis(RuntimeError):
     pass
 
 
+class ConexaoPerdida(ErroPlaxis):
+    """O programa do outro lado fechou ou parou de atender: não adianta tentar outra grafia nem o comando seguinte."""
+
+
+def caiu(e):
+    """True se o erro é de conexão (requests.ConnectionError ou o do Python), e não uma recusa do PLAXIS."""
+    return any(c.__name__ in ("ConnectionError", "ConexaoPerdida") for c in type(e).__mro__)
+
+
 def tentar(log, rotulo, *opcoes):
     erros = []
     for i, fn in enumerate(opcoes):
@@ -31,6 +40,8 @@ def tentar(log, rotulo, *opcoes):
             log.append(f"{rotulo}: ok" + (f" (opção {i + 1})" if i else ""))
             return r
         except Exception as e:  # noqa: BLE001 - a API levanta tipos variados
+            if caiu(e):
+                raise ConexaoPerdida(f"{rotulo}: o PLAXIS parou de responder ({type(e).__name__})") from e
             msg = str(e).strip().splitlines()
             erros.append(f"{type(e).__name__}: {msg[-1] if msg else ''}")
     raise ErroPlaxis(f"{rotulo}: nenhuma opção funcionou -> " + " | ".join(erros))
@@ -39,6 +50,9 @@ def tentar(log, rotulo, *opcoes):
 def opcional(log, rotulo, *opcoes):
     try:
         return tentar(log, rotulo, *opcoes)
+    except ConexaoPerdida as e:
+        log.append(f"[conexão] {e}"[:600])
+        raise
     except ErroPlaxis as e:
         log.append(f"[ignorado] {e}"[:600])
         return None

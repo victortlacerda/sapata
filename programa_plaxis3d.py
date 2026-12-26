@@ -44,7 +44,7 @@ def rodar_caso(a):
         return 3
     pasta = resultados / caso["id"]
     r = executar(s_i, g_i, caso, der, av + der["avisos"], pasta, senha, not a.so_montar)
-    print("\n" + ("FALHOU: " + str(r["erro"]) if r["erro"] else "OK"))
+    print("\n" + (("INCOMPLETO: " if r.get("incompleto") else "FALHOU: ") + str(r["erro"]) if r["erro"] else "OK"))
     if r["parou"]:
         print(f"A fase Carga parou antes de {E.br(caso['modelo']['fator_carga'])} × a carga de serviço"
               + (f": chegou a {E.br(r['fator_atingido'])} ×." if r.get("fator_atingido") else "."))
