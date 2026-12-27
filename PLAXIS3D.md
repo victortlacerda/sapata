@@ -197,7 +197,12 @@ e terminou com "OK", sem placas nem viga e com fator 2,15 no lugar de 3. **Os n�
 - faltando curva, placas ou esforços da viga, o resultado sai como **INCOMPLETO**, com o que faltou, e a saída do programa é 1;
 - resultados antigos com a curva cortada também aparecem como incompletos na tela.
 
-A repetição no PLAXIS real leu tudo, em 234 s. A queda do Output foi testada **só com PLAXIS simulado**. Não sei por que ele caiu.
+A repetição no PLAXIS real leu tudo, em 234 s. Não sei por que o Output caiu na primeira vez. A queda foi depois provocada no PLAXIS real
+(26/12/2026, `isolada_pilar.json`, linha de comando):
+
+- uma queda durante a leitura das curvas: o app reabriu o Output, releu tudo e deu os mesmos números da rodada sem queda, com saída 0;
+- cinco quedas seguidas: saída 1, INCOMPLETO, recalque "–" e resumo vazio. O PLAXIS devolveu a porta 0 ao reabrir; o log agora diz isso
+  (esse texto foi testado só com PLAXIS simulado).
 
 O que as rodadas mostraram sobre os nomes do PLAXIS:
 
