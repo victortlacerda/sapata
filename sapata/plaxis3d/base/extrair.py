@@ -73,7 +73,10 @@ class Extrator:
 
     def abrir_output(self):
         g_i = self.g_i
-        s_o, g_o = conectar(g_i.view(achar_fase(self.log, g_i.Phases, "Carga")), self.senha, self.host, "Output")
+        porta = g_i.view(achar_fase(self.log, g_i.Phases, "Carga"))
+        if not int(valor(porta) or 0):                      # visto no PLAXIS real quando o Output é fechado várias vezes seguidas
+            raise ErroPlaxis("o PLAXIS não abriu o Output: o comando view devolveu a porta 0. Feche o Output, se ele estiver na tela, e rode de novo.")
+        s_o, g_o = conectar(porta, self.senha, self.host, "Output")
         self.g_o = g_o
         self.fase = achar_fase(self.log, g_o.Phases, "Carga")
         return g_o

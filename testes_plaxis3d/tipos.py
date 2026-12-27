@@ -298,7 +298,8 @@ def ver(self, fase):
     CAI["aberturas"] += 1
     if CAI["aberturas"] > 1 and CAI["volta"]:
         CAI["em"] = None
-    return ver0(self, fase)
+    porta = ver0(self, fase)
+    return 0 if CAI["aberturas"] > 1 and CAI["volta"] is None else porta
 
 
 F.Output.getcurveresults, F.Output.getresults, F.Input.view = talvez_caia(curva0, "curva"), talvez_caia(placa0, "placa"), ver
@@ -314,6 +315,8 @@ checar(cod == 0 and q["ok"] and not q["incompleto"] and CAI["aberturas"] == 2 an
 cod, q, pasta, _ = cai("curva", 5, False)
 checar(cod == 1 and not q["ok"] and q["incompleto"] and "curva" in q["erro"] and "parou de responder" in q["erro"] and CAI["chamadas"] < 10, f"Output cai de vez: incompleto, saída 1, e para logo ({CAI['chamadas']} leituras)")
 checar(q["fator_atingido"] == 3 and not q["parou"] and (pasta / "resultado.json").is_file(), "a fase terminou: não inventa um fator menor")
+cod, q, pasta, _ = cai("curva", 5, None)
+checar(cod == 1 and q["incompleto"] and "devolveu a porta 0" in (pasta / "extracao_log.json").read_text(encoding="utf-8"), "Output que não reabre (porta 0): incompleto, com a causa no log")
 cod, q, *_ = cai("placa", 3, False)
 checar(cod == 1 and q["incompleto"] and "placas" in q["erro"] and "curva" not in q["erro"] and q["resumo"][0]["recalque_mm"] is not None, "Output cai depois das curvas: mantém o recalque lido e acusa as placas")
 qi = q
