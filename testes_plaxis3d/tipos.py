@@ -456,6 +456,14 @@ else:
             pg.screenshot(path=foto + "_isolada.png")
         pg.click("[data-a=semPilar]")
         checar("pilares" not in pg.evaluate("contrato().sapatas[0]") and "não servem para a armadura" in pg.inner_text("#secSel"), "tirar o pilar: volta à carga na base toda")
+        # coordenadas UTM inteiras na tabela, também em janela estreita
+        pg.evaluate("c => __app.carregarContrato(c)", dict(DIV, sapatas=[dict(s, x_global=s["x"] + 623456.789, y_global=s["y"] + 7654321.987) for s in DIV["sapatas"]]))
+        cortadas = []
+        for larg in (1000, 1366, 1500):
+            pg.set_viewport_size({"width": larg, "height": 1000})
+            cortadas += pg.evaluate("l => [...document.querySelectorAll('#tbody input[data-f=x], #tbody input[data-f=y]')].filter(i => i.scrollWidth > i.clientWidth).map(i => l + ': ' + i.value)", larg)
+        pg.set_viewport_size({"width": 1500, "height": 1000})
+        checar(not cortadas, f"coordenadas UTM sem corte na tabela {cortadas}")
         # nova de cada tipo pelo clique
         pg.evaluate("__app.S.elementos.length = 0; refreshAll()")
         for i, t in enumerate(("isolada", "divisa", "associada", "corrida")):
