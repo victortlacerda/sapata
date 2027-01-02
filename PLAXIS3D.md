@@ -47,7 +47,7 @@ estar na mesma cota.
   R1 = P1·l/(l − e) na sapata de divisa e alívio ΔP = P1·e/(l − e) no pilar interno.
 - **No modelo** entram as cargas originais dos pilares e a viga, como elemento `beam` elástico ligado às placas na cota da
   base. O solo sob ela também ajuda a apoiá-la. A redistribuição sai do cálculo.
-- **Armadura** pela NBR 6118 (CA-50, γf = γc = 1,4, γs = 1,15, estribo pelo modelo I), para o maior M e o maior V entre a
+- **Armadura** pela NBR 6118:2023 (CA-50, γf = γc = 1,4, γs = 1,15, redutor ηc na flexão com fck acima de 40 MPa, estribo pelo modelo I), para o maior M e o maior V entre a
   estática e o PLAXIS. O momento da divisa traciona a face de cima. É preliminar: não verifica fissuração, ancoragem,
   torção nem a ligação com os pilares. A armadura das sapatas não é calculada.
 - O alívio entra inteiro no pilar interno. Para dimensionar a sapata dele, há quem use só metade do alívio; isso fica a
@@ -57,7 +57,7 @@ estar na mesma cota.
 
 | Parte | Como | Situação |
 |---|---|---|
-| Sapata | placa elástica na cota da base, com os 4 cantos já girados; E = Ecs da NBR 6118:2014, 8.2.8 (αE = 1,0) | uma sapata sem giro, na superfície: rodou no PLAXIS real, inclusive várias, giradas e enterradas |
+| Sapata | placa elástica na cota da base, com os 4 cantos já girados; E = Ecs da NBR 6118:2023, 8.2.8 (αE = 1,0) | uma sapata sem giro, na superfície: rodou no PLAXIS real, inclusive várias, giradas e enterradas |
 | Peso próprio | γ da placa = concreto − solo que ocupa a mesma espessura | recomendação da Bentley |
 | Carga | distribuída na placa, vertical, `carga_kN` × fator ÷ área | validado com uma sapata |
 | Solo | camadas e modelo constitutivo por camada; o NA vem do borehole | Mohr-Coulomb com 1 camada validado |
@@ -257,5 +257,5 @@ confere os quatro tipos, a redistribuição, a armadura e a tela. `python testes
 - BENTLEY COMMUNITIES. *Considerations for modelling a thick slab as a plate* (peso da placa menos o do solo).
 - BENTLEY COMMUNITIES. *Fixities and deformation boundary conditions* (simetria nas pontas da corrida contínua).
 - BENTLEY SYSTEMS. *PLAXIS 3D Tutorial 02: Excavation in sand* (comandos de `beam` e `beammat`).
-- ABNT. *NBR 6118:2014*, item 8.2.8 e dimensionamento à flexão e ao cisalhamento.
+- ABNT. *NBR 6118:2023*, item 8.2.8 e dimensionamento à flexão e ao cisalhamento.
 - DURLO. Trabalho de conclusão, Unipampa, 2023 (redistribuição com viga de equilíbrio).

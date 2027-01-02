@@ -148,7 +148,7 @@ def _slug(t):
 
 # ---------------------------------------------------------------------- cálculos
 def E_nbr6118(fck, alfa_E=1.0):
-    """Módulo secante Ecs (kN/m2) pela NBR 6118:2014, item 8.2.8, para fck <= 50 MPa:
+    """Módulo secante Ecs (kN/m2) pela NBR 6118:2023, item 8.2.8, para fck <= 50 MPa:
     Eci = alfa_E * 5600 * sqrt(fck); alfa_i = 0,8 + 0,2 * fck / 80 <= 1,0; Ecs = alfa_i * Eci (MPa)."""
     eci = alfa_E * 5600.0 * math.sqrt(fck)
     ai = min(0.8 + 0.2 * fck / 80.0, 1.0)
@@ -302,7 +302,7 @@ def derivados(caso):
     p = caso["estaca"]
     E = p["E"] if p["E"] else E_nbr6118(p["fck"])
     mem_E = (f"E = {br(E, 0)} kN/m² (informado)" if p["E"] else
-             f"E = Ecs (NBR 6118:2014, 8.2.8) com fck = {br(p['fck'], 0)} MPa e αE = 1,0: {br(E / 1000, 0)} MPa")
+             f"E = Ecs (NBR 6118:2023, 8.2.8) com fck = {br(p['fck'], 0)} MPa e αE = 1,0: {br(E / 1000, 0)} MPa")
     estacas, mats, chave_mat = [], [], {}
     for e in caso["estacas"]:
         zt, zp = e["z_topo"], e["z_topo"] - e["comprimento"]

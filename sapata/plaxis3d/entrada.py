@@ -433,7 +433,7 @@ def resumo(caso, der):
         L.append(f"  {c['nome'][:22]:<22} z {br(c['z_topo'])} a {br(c['z_base'])}  γ {br(c['gamma_unsat'], 1)}/"
                  f"{br(c['gamma_sat'], 1)}")
         L.append("      " + EE.txt_camada(c))
-    L.append(f"Sapatas como placa elástica: E = Ecs (NBR 6118:2014, 8.2.8) com fck = {br(m['fck_MPa'], 0)} MPa e "
+    L.append(f"Sapatas como placa elástica: E = Ecs (NBR 6118:2023, 8.2.8) com fck = {br(m['fck_MPa'], 0)} MPa e "
              f"αE = 1,0: {br(der['E'] / 1000, 0)} MPa")
     L += [f"  {x['nome']}: d {br(x['d'])} m, γ {br(x['gamma'])} kN/m³ (concreto menos o solo que a placa ocupa)" for x in der["materiais"]]
     L.append(f"  {'nome':<8}{'x':>9}{'y':>9}{'base z':>8}{'L':>7}{'W':>7}{'rot':>6}{'carga kN':>10}{'tensão kPa':>12}  material")

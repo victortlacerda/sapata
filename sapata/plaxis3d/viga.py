@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Viga de equilíbrio (alavanca) da sapata de divisa: redistribuição de carga por estática e armadura pela NBR 6118.
+"""Viga de equilíbrio (alavanca) da sapata de divisa: redistribuição de carga por estática e armadura pela NBR 6118:2023.
 
 Estática (pilar de divisa P1, sapata 1 com reação uniforme R1, pilar interno P2; s medido do eixo de P1 para P2):
     R1 = P1 · l / (l - e)      ΔP = R1 - P1 = P1 · e / (l - e)      R2 = P2 - ΔP
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-GF, GC, GS, FYK = 1.4, 1.4, 1.15, 500.0      # NBR 6118: combinação normal, aço CA-50
+GF, GC, GS, FYK = 1.4, 1.4, 1.15, 500.0      # NBR 6118:2023: combinação normal, aço CA-50
 BITOLAS = (10.0, 12.5, 16.0, 20.0, 25.0)     # mm
 ESTRIBOS = (6.3, 8.0, 10.0, 12.5)
 
@@ -50,8 +50,13 @@ def redistribuicao(p1, p2, centro, L, W, rot_graus):
             "diagrama": [[round(x, 4), round(v, 3), round(m, 3)] for x, (v, m) in list(zip(xs, VM))[::10]]}
 
 
+def eta_c(fck):
+    """Redutor ηc do concreto acima de 40 MPa (NBR 6118:2023, 8.2.10.1)."""
+    return 1.0 if fck <= 40 else (40 / fck) ** (1 / 3)
+
+
 def _as(Md, b, d, fcd, fyd):
-    """(As em m², x/d) da seção retangular com armadura simples; (None, None) se não couber. fck até 50 MPa."""
+    """fcd já com o redutor ηc. (As em m², x/d) da seção retangular com armadura simples; (None, None) se não couber. fck até 50 MPa."""
     r = 1 - 2 * Md / (b * d * d * 0.85 * fcd)
     if r < 0:
         return None, None
@@ -77,8 +82,9 @@ def dimensionar(M, V, b, h, cob, fck, M_inf=0.0, _camadas=1):
     Modelo de cálculo I, estribos verticais. Não verifica fissuração, ancoragem nem flecha."""
     fcd, fyd = fck / GC * 1000, FYK / GS * 1000
     fctm = 0.3 * fck ** (2 / 3)
+    fcf = eta_c(fck) * fcd                          # só no bloco da flexão; a biela já tem o seu redutor, αv2
     d = h - cob - 0.02 - 0.02 * (_camadas - 1)      # estribo de até 10 mm e meia barra de 20 mm; 2ª camada: mais 2 cm
-    out = {"M": M, "M_inf": M_inf, "V": V, "Md": GF * M, "Vd": GF * V, "b": b, "h": h, "d": d, "cob": cob, "fck": fck,
+    out = {"M": M, "M_inf": M_inf, "V": V, "Md": GF * M, "Vd": GF * V, "b": b, "h": h, "d": d, "cob": cob, "fck": fck, "eta_c": eta_c(fck),
            "problemas": []}
     if d <= 0.1:
         out["problemas"].append("altura pequena demais")
@@ -105,9 +111,9 @@ def dimensionar(M, V, b, h, cob, fck, M_inf=0.0, _camadas=1):
         out["problemas"].append("os estribos ficam a menos de 7 cm: aumente a seção")
     # flexão (17.2.2, 14.6.4.3 e 17.3.5.2.1)
     Mdmin = 0.8 * (b * h * h / 6) * 1.3 * fctm * 1000
-    Asmin = max(_as(Mdmin, b, d, fcd, fyd)[0] or 0.0, 0.0015 * b * h)
+    Asmin = max(_as(Mdmin, b, d, fcf, fyd)[0] or 0.0, 0.0015 * b * h)
     for lado, m in (("sup", M), ("inf", M_inf)):
-        As, xd = _as(GF * max(m, 0.0), b, d, fcd, fyd)
+        As, xd = _as(GF * max(m, 0.0), b, d, fcf, fyd)
         if As is None or xd > 0.45:
             out["problemas"].append("a seção não resiste ao momento com armadura simples (x/d > 0,45): aumente a altura")
             out[lado] = None

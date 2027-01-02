@@ -89,6 +89,10 @@ except ImportError:
 else:
     r = flexao(280, .4, a["d"], .9, 25, 500, 1.4, 1.15)
     checar(perto(a["sup"]["As_calc"], r["As"] * 1e4) and perto(a["sup"]["As_min"], r["As_min"] * 1e4), "flexão igual à de sapata/concreto.py")
+    for fck in (40, 45, 50):                                     # acima de 40 MPa entra o redutor ηc
+        a5 = V.dimensionar(900, 300, .4, .9, .04, fck)
+        r = flexao(1260, .4, a5["d"], .9, fck, 500, 1.4, 1.15)
+        checar(perto(a5["sup"]["As_calc"], r["As"] * 1e4) and perto(a5["eta_c"], r["eta"]), f"C{fck}: flexão com ηc = {a5['eta_c']:.3f} igual à de sapata/concreto.py")
 fctm = .3 * 25 ** (2 / 3)
 Vc = .6 * .7 * fctm / 1.4 * 1000 * .4 * a["d"]
 checar(perto(a["Asw"], max((420 - Vc) / (.9 * a["d"] * 500000 / 1.15) * 1e4, .2 * fctm / 500 * .4 * 1e4), 1e-4), "estribos: modelo I com Vc, ou o mínimo")

@@ -46,4 +46,5 @@ As regras de cálculo e o que o GEO5 faz em cada uma estão em `GEO5.md`.
 ## Sapatas no PLAXIS 3D (em desenvolvimento)
 
 `PROGRAMA_PLAXIS3D.bat` abre outro programa, independente do GEO5: loca várias sapatas em planta, monta, calcula e lê os
-resultados no PLAXIS 3D 2024.2. Ainda só foi testado com o PLAXIS simulado. Veja `PLAXIS3D.md`.
+resultados no PLAXIS 3D 2024.2. Os cinco exemplos calcularam até o fim no PLAXIS 3D real (25 e 26/12/2026), com solo fictício;
+os testes automáticos usam o PLAXIS simulado. As rodadas e as margens estão em `PLAXIS3D.md`.
