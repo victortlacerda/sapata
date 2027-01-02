@@ -156,5 +156,9 @@ for p in sorted((RAIZ / "exemplos").glob("*.json")):
     d = json.loads(p.read_text(encoding="utf-8"))
     if K.eh(d):
         perto(f"Exemplo {p.stem} atende", float(K.calcular(K.normalizar(d))["ok"]), 1, 0)
+# punção: a taxa de armadura entra na fórmula limitada a 2 % (NBR 6118, 19.5.3.2)
+cap = [concreto.puncao({"area": 4.0, "strip": False, "X": 2.0, "Y": 2.0}, 800, 0, 0, .4, t, 25, 1.4, S.ret(-.2, .2, -.2, .2), S.ret(-1, 1, -1, 1))["secoes"][0]["trd1"] for t in (.01, .02, .03)]
+perto("Punção com taxa de 3 % = taxa de 2 %", cap[2], cap[1], 1e-9)
+perto("Punção com taxa de 1 % é menor", float(cap[0] < cap[1]), 1, 0)
 print("Tudo certo." if not ruim else f"{ruim} ERRO(S)")
 sys.exit(bool(ruim))

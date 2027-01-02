@@ -129,6 +129,7 @@ def puncao(m, V, Msx, Msy, d, rho, fck, gc, pil, limite, a_max=None):
     carregado (o pilar, ou o degrau com a altura só da base); limite: planta que tem de conter os contornos.
     a_max: maior distância a verificar (sapata associada; além dela a ruptura é a de força cortante comum).
     Na sapata corrida os contornos são duas linhas paralelas à parede, por metro."""
+    rho = min(rho, 0.02)                                       # NBR 6118, 19.5.3.2
     fcd = fck / gc * 1e3
     A, strip = m["area"], m["strip"]
     x0, x1, y0, y1 = caixa(pil)
