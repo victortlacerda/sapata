@@ -114,7 +114,7 @@ def criar_handler(trabalho, chave, porta):
             caso, der, av = preparar(d.get("contrato") or {})
             if rota == "/api/conferir":
                 return self._json({"resumo": E.resumo(caso, der), "avisos": av})
-            senha = d.get("senha") or trabalho.senha or os.environ.get("PLAXIS_PASSWORD") or S.arquivo_senha()
+            senha = S.senha_informada(d, trabalho)
             if not senha:
                 raise ValueError("digite a senha do servidor de scripts do PLAXIS 3D")
             ok = trabalho.iniciar(caso, der, av, S.porta_valida(d), str(senha), not d.get("so_montar"))

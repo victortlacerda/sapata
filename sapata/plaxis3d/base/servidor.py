@@ -223,8 +223,7 @@ def criar_handler(trabalho, chave, porta):
             if not self._autorizado():
                 return self._json({"erro": "recarregue a página"}, 403)
             if u.path == "/api/info":
-                tem = bool(trabalho.senha or os.environ.get("PLAXIS_PASSWORD") or arquivo_senha())
-                return self._json({"tem_senha": tem, "exe": achar_plaxis(), "casos": listar_casos()})
+                return self._json({"tem_senha": bool(senha_informada({}, trabalho)), "exe": achar_plaxis(), "casos": listar_casos()})
             if u.path == "/api/estado":
                 try:
                     desde = max(0, int(q.get("desde", ["0"])[0]))
@@ -261,7 +260,7 @@ def criar_handler(trabalho, chave, porta):
                 caso, der, av = preparar(d.get("contrato") or {})
                 if rota == "/api/conferir":
                     return self._json({"resumo": E.resumo(caso, der), "avisos": av})
-                senha = d.get("senha") or trabalho.senha or os.environ.get("PLAXIS_PASSWORD") or arquivo_senha()
+                senha = senha_informada(d, trabalho)
                 if not senha:
                     raise ValueError("digite a senha do servidor de scripts do PLAXIS 3D")
                 ok = trabalho.iniciar(caso, der, av, porta_valida(d), str(senha), not d.get("so_montar"))
@@ -270,7 +269,7 @@ def criar_handler(trabalho, chave, porta):
                 exe = d.get("exe") or achar_plaxis()
                 if not exe or not Path(exe).is_file() or not re.search(r"input[^\\/]*\.exe$", exe, re.I):
                     raise ValueError("não achei o PLAXIS 3D Input; informe o caminho do executável")
-                senha = d.get("senha") or trabalho.senha
+                senha = senha_informada(d, trabalho)
                 if not senha:
                     raise ValueError("digite a senha que o servidor de scripts vai usar")
                 donos = api.donos_da_porta(porta_valida(d))
@@ -298,6 +297,11 @@ def porta_valida(d):
     if not 1 <= p <= 65535:
         raise ValueError("porta inválida")
     return p
+
+
+def senha_informada(d, trabalho):
+    """Senha para abrir e para rodar: a digitada, a já usada nesta abertura do app, PLAXIS_PASSWORD ou o arquivo de senha."""
+    return d.get("senha") or trabalho.senha or os.environ.get("PLAXIS_PASSWORD") or arquivo_senha()
 
 
 def arquivo_senha():
