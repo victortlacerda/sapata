@@ -251,6 +251,36 @@ F.LOG.clear()
 checar(req("/api/rodar", {"contrato": L, "senha": "x"})[0] == 403 and not F.LOG and req("/", host="outro.com")[0] == 403, "sem a chave ou de outro endereço: recusa")
 checar("falta o solo" in req("/api/rodar", {"contrato": muda(lambda c: c.pop("solo")), "senha": "x"}, chave)[1]["erro"], "servidor sem solo: recusa")
 checar("senha" in req("/api/rodar", {"contrato": L}, chave)[1]["erro"], "sem senha: pede")
+# "já informada" na tela vale para Abrir e para Rodar, venha a senha de onde vier (defeito visto na tela das estacas em 02/01/2027)
+S, aberto = SV.S, []
+exe = T / "Plaxis3DInput.exe"
+exe.write_bytes(b"")
+abrir0, donos0, arq0, iniciar0 = S.abrir_independente, S.api.donos_da_porta, S.arquivo_senha, trab.iniciar
+S.abrir_independente, S.api.donos_da_porta = aberto.append, lambda p: []
+trab.iniciar = lambda *a: aberto.append(a)
+
+
+def pedidos(d=None):
+    """(tem_senha, senha usada por Rodar, senha usada por Abrir, erro de Abrir), sem senha guardada no processo."""
+    aberto.clear()
+    trab.senha = None
+    tem = req("/api/info", chave=chave)[1]["tem_senha"]
+    req("/api/rodar", {"contrato": L, **(d or {})}, chave)
+    rodar = aberto.pop()[4] if aberto else None
+    r = req("/api/abrir_plaxis", {"exe": str(exe), **(d or {})}, chave)[1]
+    return tem, rodar, aberto.pop()[2].split("=")[1] if aberto else None, r.get("erro")
+
+
+S.arquivo_senha = lambda: None
+tem, rodar, abre, erro = pedidos()
+checar(not tem and rodar is None and abre is None and "digite a senha" in erro, "sem senha em lugar nenhum: a tela não diz que há, e Abrir pede")
+S.arquivo_senha = lambda: "do_arquivo"
+checar(pedidos() == (True, "do_arquivo", "do_arquivo", None), "senha do arquivo: serve para Rodar e para Abrir")
+os.environ["PLAXIS_PASSWORD"] = "do_ambiente"
+checar(pedidos() == (True, "do_ambiente", "do_ambiente", None), "PLAXIS_PASSWORD: serve para Rodar e para Abrir")
+checar(pedidos({"senha": "digitada"})[1:] == ("digitada", "digitada", None), "a senha digitada vale mais que as outras")
+del os.environ["PLAXIS_PASSWORD"]
+S.abrir_independente, S.api.donos_da_porta, S.arquivo_senha, trab.iniciar, trab.senha = abrir0, donos0, arq0, iniciar0, None
 i1 = req("/api/rodar", {"contrato": L, "senha": "segredo123"}, chave)[1]["id"]
 espera()
 checar(req("/api/caso?id=" + i1, chave=chave)[1]["ok"] and (T / "resultados" / "plaxis3d" / i1).is_dir(), "roda pelo servidor e grava na pasta das sapatas")
