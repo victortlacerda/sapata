@@ -133,6 +133,8 @@ mínima ("antes"). Maiores |M11| / |M22| em serviço, em kNm/m, no PLAXIS real:
   automático (65 nós) e 90,1 / 89,8 com 0,035 (189 nós), com recalque de 9,93 e 9,94 mm. Uma conta independente (placa em elementos
   finitos) deu 89,9 com o solo como semiespaço elástico e 78,9 com o solo como molas. As molas dão pressão quase uniforme; no solo contínuo
   a pressão cresce nas bordas e o momento sobe. Por isso, não confira o PLAXIS com um modelo de molas esperando o mesmo momento.
+  Repetido pela tela do app no PLAXIS real em 02/01/2027: 88,7 / 89,7 kNm/m e 9,97 mm. No mesmo teste, **Abrir o PLAXIS 3D** ligou o Input
+  na porta 10010 com a senha já configurada, sem digitar.
 - **Outro projeto:** a margem vale para estes exemplos. Rode com o automático e com 0,035 e compare; se a diferença passar de 5 %, a
   malha ainda manda no resultado.
 
